@@ -299,6 +299,26 @@ the full list of breaking changes and migration steps.
 
 Fastecho has an optional postgres DB connection baked into it using `gorm`. We are using `goose` for migrations rather than gorm Automigrate. The migrations are expected to be under `db/migrations` in the root of your folder.
 
+#### Query exec mode
+
+`DB_QUERY_EXEC_MODE` sets how pgx sends queries (pgx's `default_query_exec_mode`). Leave it unset to keep the pgx default (`cache_statement`). Other values: `cache_describe`, `describe_exec`, `exec` and `simple_protocol`. pgx rejects an unknown value at start-up.
+
+Set `DB_QUERY_EXEC_MODE=cache_describe` when a service sends many SQL texts that are rarely repeated, for example queries with filter values written into the SQL. In the default mode, pgx keeps a named prepared statement per SQL text on every connection (up to 512). Postgres keeps a plan for each one until the connection closes. A query without bind parameters always gets such a cached generic plan, whatever `plan_cache_mode` says. With `cache_describe`, pgx only caches the statement description in the client and runs every query as an unnamed statement, so Postgres keeps nothing after the query. Round trips stay the same: 2 for a new SQL text, 1 for a repeated one.
+
+This matters most with partitioned tables. A generic plan on a partitioned table, or on a view that finds the partition key at run time (for example through a join), includes every partition and only skips the unused ones while it runs. Each cached plan then costs memory per partition, so the backend memory grows with the number of partitions × the number of cached SQL texts.
+
+We measured this on one connection, opened the same way as `NewDB` does, against a table with about 90 partitions. We ran the same set of SQL texts in each mode and summed `pg_backend_memory_contexts` after each step:
+
+| Option | Memory after 100 distinct SQL texts | Notes |
+|---|---|---|
+| `cache_statement` (pgx default) | ~214 MB | ~2 MB per cached plan; does not shrink when the same texts repeat |
+| `plan_cache_mode=force_custom_plan` (server setting) | unchanged | No effect on queries without bind parameters; only removes generic plans of parameterised queries |
+| A view with the partition key written in, so the planner prunes before planning | ~10–80 MB | Plan size drops to one partition, but memory still grows per SQL text and per branch of the view (1 vs 30 branches) |
+| `cache_describe` | ~6 MB, flat | Same results, same round trips, latency within noise; replans a repeated text (a few ms) |
+| `describe_exec` / `exec` | ~6 MB, flat | `describe_exec` always takes 2 round trips; `exec` sends parameters as text |
+
+Changing the schema while a description is cached behaves at least as well as the default mode: a changed result column works straight away, and a changed parameter type fails once and then works.
+
 ## Background workers
 
 Services often need long-running background processes (e.g. a Pub/Sub listener) that share the server's lifecycle. Register them via `Workers` in the config and fastecho manages their full lifecycle: each worker runs in its own goroutine, receives a context that is cancelled on shutdown, and is waited for while the server drains. The drain shares the 10s graceful-shutdown budget with the HTTP server, so a worker is not guaranteed a full 10s to finish if HTTP draining is slow.

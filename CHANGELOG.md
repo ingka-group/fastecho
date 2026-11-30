@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format is based on
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0/) — while on `0.x`,
 minor releases may include breaking changes.
 
+## Unreleased
+
+### Added
+
+- `DB_QUERY_EXEC_MODE` — optional; sets pgx's `default_query_exec_mode` for the
+  database pool (e.g. `cache_describe`). Unset keeps the pgx default. See
+  "Query exec mode" in the README for when to use it.
+
 ## v0.16.0
 
 Observability moves fully onto OpenTelemetry: a single traces + metrics
