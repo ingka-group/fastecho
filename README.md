@@ -301,7 +301,7 @@ Fastecho has an optional postgres DB connection baked into it using `gorm`. We a
 
 #### Query exec mode
 
-`DB_QUERY_EXEC_MODE` sets how pgx sends queries (pgx's `default_query_exec_mode`). Leave it unset to keep the pgx default (`cache_statement`). Other values: `cache_describe`, `describe_exec`, `exec` and `simple_protocol`. pgx rejects an unknown value at start-up.
+`DB_QUERY_EXEC_MODE` sets how pgx sends queries (pgx's `default_query_exec_mode`). gorm's postgres driver uses pgx under the hood, so this applies to every query that goes through the `*gorm.DB` from `NewDB`. Leave it unset to keep the pgx default (`cache_statement`). Other values: `cache_describe`, `describe_exec`, `exec` and `simple_protocol`. pgx rejects an unknown value at start-up.
 
 Set `DB_QUERY_EXEC_MODE=cache_describe` when a service sends many SQL texts that are rarely repeated, for example queries with filter values written into the SQL. In the default mode, pgx keeps a named prepared statement per SQL text on every connection (up to 512). Postgres keeps a plan for each one until the connection closes. A query without bind parameters always gets such a cached generic plan, whatever `plan_cache_mode` says. With `cache_describe`, pgx only caches the statement description in the client and runs every query as an unnamed statement, so Postgres keeps nothing after the query. Round trips stay the same: 2 for a new SQL text, 1 for a repeated one.
 
