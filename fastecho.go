@@ -57,6 +57,10 @@ const (
 	defaultWorkerCrashLoopThreshold   = 10
 )
 
+// StatusClientClosedRequest is the nginx convention for a request whose client
+// disconnected before the server responded. No HTTP standard defines it.
+const StatusClientClosedRequest = 499
+
 var (
 	// Environment variables for fastecho to operate.
 	envs = env.Map{
@@ -188,6 +192,7 @@ func newServer(cfg *Config) (*server, error) {
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
+	s.setupErrorHandler()
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -213,6 +218,20 @@ func (s *server) setup(cfg *Config) (err error) {
 
 	s.Workers = cfg.Workers
 	return nil
+}
+
+// setupErrorHandler returns 499 instead of 500 when the client has gone away.
+// It checks the request context, as handlers often drop the cause from err.
+func (s *server) setupErrorHandler() {
+	s.Echo.HTTPErrorHandler = func(err error, c echo.Context) {
+		if errors.Is(c.Request().Context().Err(), context.Canceled) {
+			if !c.Response().Committed {
+				_ = c.NoContent(StatusClientClosedRequest)
+			}
+			return
+		}
+		s.Echo.DefaultHTTPErrorHandler(err, c)
+	}
 }
 
 // loadEnv merges the framework envs with any caller-supplied extras, resolves

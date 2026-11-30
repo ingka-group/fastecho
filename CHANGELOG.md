@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0/) — while on `0.x`,
 minor releases may include breaking changes.
 
+## Unreleased
+
+### Changed
+
+- A request whose client disconnected now returns `499` (`StatusClientClosedRequest`) instead of `500`. The access log records it as a `Client error` at warn level and keeps the handler's error. HTTP metrics and spans see `499`, so 5xx alerts no longer fire for it. A proxy timeout also shows as `499`; alert on latency or the proxy's 504s to catch slow endpoints.
+
 ## v0.16.0
 
 Observability moves fully onto OpenTelemetry: a single traces + metrics
