@@ -169,6 +169,8 @@ Logs now **carry the correlation fields** (`trace_id`/`span_id`/`request_id`) vi
 
 The access log records every request: 5xx at Error, 4xx at Warn, 3xx at Info, and 2xx at Debug (so successful traffic is queryable when Debug is enabled but stays out of the way at higher levels). Lines carry a numeric `latency_ms`, the matched route template as `path`, and keep the error string on 5xx lines, so a failing request leaves both a log entry *and* an error on its span.
 
+A request whose client disconnected (the user cancelled, or a proxy timed out) returns `499`, not `500`. It is logged at Warn with the handler's error, and HTTP metrics and spans record `499`. To catch endpoints that are too slow for the proxy, alert on latency or on the proxy's 504s.
+
 ---
 
 ## Pull vs push
