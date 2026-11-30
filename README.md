@@ -305,11 +305,11 @@ Fastecho has an optional postgres DB connection baked into it using `gorm`. We a
 
 Set `DB_QUERY_EXEC_MODE=cache_describe` when a service sends many SQL texts that are rarely repeated, for example queries with filter values written into the SQL. In the default mode, pgx keeps a named prepared statement per SQL text on every connection (up to 512). Postgres keeps a plan for each one until the connection closes. A query without bind parameters always gets such a cached generic plan, whatever `plan_cache_mode` says. With `cache_describe`, pgx only caches the statement description in the client and runs every query as an unnamed statement, so Postgres keeps nothing after the query. Round trips stay the same: 2 for a new SQL text, 1 for a repeated one.
 
-This matters most with partitioned tables. A generic plan on a partitioned table, or on a view that finds the partition key at run time (for example through a join), includes every partition and only skips the unused ones while it runs. Each cached plan then costs memory per partition, so the backend memory grows with the number of partitions × the number of cached SQL texts.
+This matters most with partitioned tables. A generic plan on a partitioned table, or on a view that finds the partition key at run time (for example through a join), includes every partition and only skips the unused ones while it runs. Each cached plan then costs memory per partition, so the database backend memory (the memory of the Postgres process that serves the connection) grows with the number of partitions × the number of cached SQL texts.
 
-We measured this on one connection, opened the same way as `NewDB` does, against a table with about 90 partitions. We ran the same set of SQL texts in each mode and summed `pg_backend_memory_contexts` after each step:
+We measured this on one connection, opened the same way as `NewDB` does, against a table with about 90 partitions. We ran the same set of SQL texts in each mode and summed the database backend memory of that connection (`pg_backend_memory_contexts`) after each step:
 
-| Option | Memory after 100 distinct SQL texts | Notes |
+| Option | Database backend memory after 100 distinct SQL texts | Notes |
 |---|---|---|
 | `cache_statement` (pgx default) | ~214 MB | ~2 MB per cached plan; does not shrink when the same texts repeat |
 | `plan_cache_mode=force_custom_plan` (server setting) | unchanged | No effect on queries without bind parameters; only removes generic plans of parameterised queries |
