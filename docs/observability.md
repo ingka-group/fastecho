@@ -66,8 +66,8 @@ The key choices behind fastecho's telemetry:
 
 - **One correlation-ID source.** `trace_id`/`span_id`/`request_id` are assembled in a single place — `fctx.Fields(ctx)` — and reused by the request middleware, the panic recover handler, the access log, and worker seeds. One emission point means every signal correlates identically, with no per-call-site drift.
 - **Env is the single source of truth.** Sampling ratio, exporter, and endpoint live only in `OTEL_*` env, never duplicated as struct fields — so the same binary is configured per deployment and there's no second place to disagree.
-- **Global registration is internal, not a public toggle.** Registering the providers + propagator as the OTel globals is always on for `Run`/`Initialize` and isn't exposed on `fastecho.Config`. There's no legitimate production reason to turn it off, and doing so would silently break `traceparent` propagation (echootel/otelhttp read the global propagator). Tests get isolation via injected providers instead.
-- **Don't hand-roll what the SDK does.** No custom sampler (the SDK reads the env and handles every standard value); no custom server-span middleware (`echootel`). Less code, fewer ways to be subtly wrong.
+- **Global registration is internal, not a public toggle.** Registering the providers + propagator as the OTel globals is always on for `Run`/`Initialize` and isn't exposed on `fastecho.Config`. There's no legitimate production reason to turn it off, and doing so would silently break `traceparent` propagation (echo-otel/otelhttp read the global propagator). Tests get isolation via injected providers instead.
+- **Don't hand-roll what the SDK does.** No custom sampler (the SDK reads the env and handles every standard value); no custom server-span middleware (`echo-otel`). Less code, fewer ways to be subtly wrong.
 - **Span helpers read the tracer from context.** `telemetry.StartSpan`/`SpanFunc` resolve `fctx.Tracer(ctx)`, not the OTel global. This keeps them consistent with the rest of `fctx` (logger/tracer/request-id all flow through the context), makes `fctx.WithTracer` meaningful, and lets tests and multiple instances use isolated providers without mutating global state. In production the middleware seeds the context with the global's tracer, so behavior is identical; with none set, it falls back to a no-op.
 - **Metrics default to pull.** fastecho builds its own Prometheus exporter and registry so `/metrics` stays on the service's main port — plain `autoexport` would otherwise start a separate server on `:9464` and leave `/metrics` empty. `OTEL_METRICS_EXPORTER=otlp` switches to push; [Pull vs push](#pull-vs-push) covers why pull is the default.
 - **OTLP transport defaults to gRPC** (`:4317`), preserving fastecho's previous behavior so existing deployments upgrade untouched. It's no longer *hardcoded* — set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` to use the OTel default (`:4318`). fastecho sets this default only when the var is unset, so operators keep full control. The default applies to the *general* protocol var, so a per-signal override (e.g. `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf`) switches only that signal — the others stay on gRPC unless you set their var too. (Same reasoning as the metrics-exporter default: override an SDK default to preserve existing behavior, but stay overridable.)
@@ -82,7 +82,7 @@ Three IDs travel with every request:
 
 | ID           | What it is                                                | Where it comes from                                                    |
 |--------------|-----------------------------------------------------------|------------------------------------------------------------------------|
-| `trace_id`   | Identifies the whole request, end to end, across services | The active span (created by `echootel`)                                |
+| `trace_id`   | Identifies the whole request, end to end, across services | The active span (created by `echo-otel`)                                |
 | `span_id`    | Identifies one operation within the trace                 | The active span                                                        |
 | `request_id` | A fastecho-level request identifier (UUIDv4)              | The request-id middleware, or forwarded from an inbound `X-Request-Id` |
 
@@ -124,9 +124,9 @@ log line.
 
 ## Traces
 
-A **trace** is a tree of **spans**. Each span is a timed operation with a name, start/end, attributes, and a parent. The root span for an HTTP request is created by **`echootel`** ([`github.com/labstack/echo-otel/v4`](https://pkg.go.dev/github.com/labstack/echo-otel/v4)), the official Echo instrumentation — fastecho no longer hand-rolls this.
+A **trace** is a tree of **spans**. Each span is a timed operation with a name, start/end, attributes, and a parent. The root span for an HTTP request is created by **[`echo-otel`](https://pkg.go.dev/github.com/labstack/echo-otel/v4)**, the official Echo instrumentation — fastecho no longer hand-rolls this.
 
-**Server spans.** `echootel` starts a span per request and records it on **stable semantic conventions** (semconv): `http.request.method`, `http.route`, `http.response.status_code`, `url.path`, etc. These names are an ecosystem standard, so any OTel-aware backend or dashboard understands them out of the box.
+**Server spans.** `echo-otel` starts a span per request and records it on **stable semantic conventions** (semconv): `http.request.method`, `http.route`, `http.response.status_code`, `url.path`, etc. These names are an ecosystem standard, so any OTel-aware backend or dashboard understands them out of the box.
 
 **Spans in your own code.** Inside a handler or service, use the helpers:
 
@@ -139,7 +139,7 @@ defer span.End()
 
 **Propagation.** Trace context crosses service hops via the W3C `traceparent` propagator, registered globally:
 
-- **Inbound:** `echootel` extracts `traceparent` and continues the upstream trace.
+- **Inbound:** `echo-otel` extracts `traceparent` and continues the upstream trace.
 - **Outbound:** `telemetry.WrapClient` injects `traceparent` (and forwards `X-Request-Id`) onto every request — see [Outbound calls](#outbound-calls).
 
 **Sampling.** How many traces are kept is **env-driven**, read directly by the OTel SDK from `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG`. fastecho does *not* hand-roll a sampler — the SDK already handles every standard value (`always_on`, `always_off`, ratio-based, and the `parentbased_*` variants) and defaults to `parentbased_always_on` (keep everything, respecting the caller's decision). "ParentBased" means: if an incoming request was already sampled upstream, honor that; only the root of a new trace consults the ratio. Note this honors *negative* upstream decisions too: behind a gateway or mesh that marks requests unsampled, those requests produce no spans (pre-0.16 releases always sampled) — set `OTEL_TRACES_SAMPLER=always_on` to trace every request regardless.
@@ -150,7 +150,7 @@ defer span.End()
 
 A **metric** is an aggregate number over time. fastecho produces four families:
 
-1. **HTTP server metrics** (from `echootel`) — request duration histograms and counts, on stable semconv names like `http_server_request_duration_seconds_*` (labelled by route pattern — `http_route` — so the series stay bounded).
+1. **HTTP server metrics** (from `echo-otel`) — request duration histograms and counts, on stable semconv names like `http_server_request_duration_seconds_*` (labelled by route pattern — `http_route` — so the series stay bounded).
 2. **Go runtime metrics** (`go.*`) — GC, goroutines, memory, from the OTel runtime instrumentation.
 3. **Worker failures** — `fastecho.worker.failures{worker,kind}` (`kind` = `panic`|`error`), a framework counter for background-worker failures. Workers aren't on the auto-traced HTTP path, so this is what makes them *alertable*: `rate(fastecho_worker_failures_total{worker="…"}[5m]) > 0`. Normal/cancelled shutdowns don't count.
 4. **Whatever you record** — `telemetry.Init` registers the meter provider as the OTel **global**, so record custom metrics with plain OTel via `otel.Meter(...)` (see the [OpenTelemetry Go metrics docs](https://opentelemetry.io/docs/languages/go/instrumentation/#metrics)). Pass the request `ctx` to `Add`/`Record` so measurements pick up exemplars, and keep attribute values low-cardinality (high-cardinality detail belongs on the span, not the metric).
