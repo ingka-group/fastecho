@@ -299,12 +299,6 @@ the full list of breaking changes and migration steps.
 
 Fastecho has an optional postgres DB connection baked into it using `gorm`. We are using `goose` for migrations rather than gorm Automigrate. The migrations are expected to be under `db/migrations` in the root of your folder.
 
-#### Query exec mode
-
-`DB_QUERY_EXEC_MODE` sets how pgx sends queries (pgx's `default_query_exec_mode`). gorm's postgres driver uses pgx under the hood, so this applies to every query that goes through the `*gorm.DB` from `NewDB`. Leave it unset to keep the pgx default (`cache_statement`). Other values: `cache_describe`, `describe_exec`, `exec` and `simple_protocol`. pgx rejects an unknown value at start-up.
-
-Use `DB_QUERY_EXEC_MODE=cache_describe` when a service sends many SQL texts that are rarely repeated, for example queries with filter values written into the SQL. In the default mode, Postgres keeps a prepared statement and a plan per SQL text on every connection until the connection closes, so the database backend memory keeps growing. This is worst on partitioned tables, where each cached plan can cover every partition. With `cache_describe`, pgx only caches the statement description in the client, and Postgres keeps nothing after the query.
-
 ## Background workers
 
 Services often need long-running background processes (e.g. a Pub/Sub listener) that share the server's lifecycle. Register them via `Workers` in the config and fastecho manages their full lifecycle: each worker runs in its own goroutine, receives a context that is cancelled on shutdown, and is waited for while the server drains. The drain shares the 10s graceful-shutdown budget with the HTTP server, so a worker is not guaranteed a full 10s to finish if HTTP draining is slow.

@@ -11,8 +11,7 @@ minor releases may include breaking changes.
 
 - `DB_QUERY_EXEC_MODE` — optional; sets pgx's `default_query_exec_mode` for the
   database pool (gorm's postgres driver uses pgx under the hood), e.g.
-  `cache_describe`. Unset keeps the pgx default. See "Query exec mode" in the
-  README for when to use it.
+  `cache_describe`. Unset keeps the pgx default.
 
 ## v0.16.0
 
