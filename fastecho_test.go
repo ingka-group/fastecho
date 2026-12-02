@@ -28,11 +28,11 @@ import (
 	"testing"
 	"time"
 
+	echootel "github.com/labstack/echo-otel/v4"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	metricnoop "go.opentelemetry.io/otel/metric/noop"
@@ -372,14 +372,14 @@ func TestSetupTelemetry_CreatesWorkerFailureCounter(t *testing.T) {
 	assert.NotNil(t, s.workerFailures, "counter created with the providers, not on the serve path")
 }
 
-// TestOtelecho_RecordsRoutePattern exercises otelecho directly with a recorder.
-func TestOtelecho_RecordsRoutePattern(t *testing.T) {
+// TestEchootel_RecordsRoutePattern exercises echootel directly with a recorder.
+func TestEchootel_RecordsRoutePattern(t *testing.T) {
 	rec := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
 	t.Cleanup(func() { _ = tp.Shutdown(gocontext.Background()) })
 
 	e := echo.New()
-	e.Use(otelecho.Middleware("test", otelecho.WithTracerProvider(tp)))
+	e.Use(echootel.NewMiddlewareWithConfig(echootel.Config{ServerName: "test", TracerProvider: tp}))
 	e.GET("/widgets/:id", func(c echo.Context) error { return c.String(200, "ok") })
 
 	r := httptest.NewRecorder()
@@ -474,7 +474,7 @@ func TestServerSpan_CarriesRequestID(t *testing.T) {
 
 	e := echo.New()
 	e.Use(middleware.RequestIDWithConfig(middleware.RequestIDConfig{Generator: fctx.NewRequestID}))
-	e.Use(otelecho.Middleware("test", otelecho.WithTracerProvider(tp)))
+	e.Use(echootel.NewMiddlewareWithConfig(echootel.Config{ServerName: "test", TracerProvider: tp}))
 	e.Use(fctx.Middleware(zap.NewNop(), tp.Tracer("t")))
 	e.GET("/x", func(c echo.Context) error { return c.String(200, "ok") })
 
