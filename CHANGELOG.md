@@ -13,6 +13,13 @@ minor releases may include breaking changes.
   database pool (gorm's postgres driver uses pgx under the hood), e.g.
   `cache_describe`. Unset keeps the pgx default.
 
+### Fixed
+
+- A handler error now reaches the server span: the access-log middleware still
+  writes the error response, but returns the error instead of `nil`, so
+  echo-otel sets it as the span status message (and `error.type`). Before, a
+  5xx span had the error status with an empty message.
+
 ## v0.16.0
 
 Observability moves fully onto OpenTelemetry: a single traces + metrics

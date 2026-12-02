@@ -69,6 +69,9 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 
 			start := time.Now()
 
+			// The error is handled here so the access log sees the final status. It is
+			// still returned, so the trace middleware can record it on the server span
+			// (Echo skips its error handler once the response is committed).
 			err := next(c)
 			if err != nil {
 				c.Error(err)
@@ -93,7 +96,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			// dropped, and this keeps that hot path allocation-free.
 			ce := log.Check(lvl, msg)
 			if ce == nil {
-				return nil
+				return err
 			}
 
 			fields := append(fctx.Fields(req.Context()),
@@ -118,7 +121,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			}
 			ce.Write(fields...)
 
-			return nil
+			return err
 		}
 	}
 }
