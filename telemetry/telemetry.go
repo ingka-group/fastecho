@@ -275,7 +275,7 @@ func (p *Providers) PrintConfiguration() {
 			"Metrics OTLP endpoint", otlpEndpoint(otelOTLPMetricsEndpoint, proto),
 		)
 	}
-	banner.Section("Telemetry configuration", kvs...)
+	banner.PrintSection("Telemetry configuration", kvs...)
 }
 
 // otlpProtocol resolves the OTLP transport for a signal: the signal-specific

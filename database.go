@@ -126,7 +126,7 @@ func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
 	}
 
 	_, gormLevelStr := gormLogLevel(logLevel)
-	banner.Section("Database configuration",
+	banner.PrintSection("Database configuration",
 		"LOG_LEVEL (env)", logLevel,
 		"GORM level", gormLevelStr,
 		"DB_QUERY_EXEC_MODE (env)", queryExecMode,

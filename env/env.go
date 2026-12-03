@@ -110,7 +110,7 @@ func loadEnvFile(filename string) {
 		err := godotenv.Load(filename)
 		// Don't stop or fail if the .env file doesn't exist.
 		if errors.Is(err, os.ErrNotExist) {
-			banner.Printf("Loading environment variables. '%s' configuration file doesn't exist. Don't worry, fastecho will read the environment variables.\n", filename)
+			banner.PrintToTerminal("Loading environment variables. '%s' configuration file doesn't exist. Don't worry, fastecho will read the environment variables.\n", filename)
 		}
 	})
 }

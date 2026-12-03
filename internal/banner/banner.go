@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,21 +37,30 @@ var (
 	nonKeyChars = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// IsTerminal reports whether stdout is a terminal.
-func IsTerminal() bool {
-	return terminal
-}
-
-// Printf prints to stdout only when stdout is a terminal.
-func Printf(format string, args ...any) {
+// PrintToTerminal prints to stdout only when stdout is a terminal.
+func PrintToTerminal(format string, args ...any) {
 	if terminal {
 		fmt.Fprintf(out, format, args...)
 	}
 }
 
-// Section prints a titled key/value block on stdout. kvs alternate key, value.
+// PrintList prints a titled list on stdout. In a terminal it prints every
+// item; otherwise it prints one JSON line with only the count, to keep logs short.
+func PrintList(title string, items []string) {
+	if !terminal {
+		PrintSection(title, "count", strconv.Itoa(len(items)))
+		return
+	}
+	fmt.Fprintf(out, "\n%s\n", title)
+	for _, item := range items {
+		fmt.Fprintf(out, "  %s\n", item)
+	}
+	fmt.Fprintln(out)
+}
+
+// PrintSection prints a titled key/value block on stdout. kvs alternate key, value.
 // In a terminal it prints aligned text; otherwise it prints one JSON line.
-func Section(title string, kvs ...string) {
+func PrintSection(title string, kvs ...string) {
 	if terminal {
 		fmt.Fprintf(out, "\n%s\n", title)
 		for i := 0; i+1 < len(kvs); i += 2 {

@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -178,15 +177,12 @@ func (r *Router) PrintRoutes(e *echo.Echo) {
 		}
 		return strings.Compare(a.Method, b.Method)
 	})
-	if !banner.IsTerminal() {
-		banner.Section("Routes configuration", "count", strconv.Itoa(len(routes)))
-		return
+
+	items := make([]string, len(routes))
+	for i, route := range routes {
+		items[i] = fmt.Sprintf("%-6s %s", route.Method, route.Path)
 	}
-	banner.Printf("\nRoutes configuration\n")
-	for _, route := range routes {
-		banner.Printf("  %-6s %s\n", route.Method, route.Path)
-	}
-	banner.Printf("\n")
+	banner.PrintList("Routes configuration", items)
 }
 
 // serveSwaggerUI serves the swagger UI.

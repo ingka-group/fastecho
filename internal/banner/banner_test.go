@@ -34,9 +34,9 @@ func setup(t *testing.T, isTerminal bool) *bytes.Buffer {
 	return &buf
 }
 
-func TestSection_NotTerminal_OneJSONLine(t *testing.T) {
+func TestPrintSection_NotTerminal_OneJSONLine(t *testing.T) {
 	buf := setup(t, false)
-	Section("Log configuration", "LOG_LEVEL (env)", "info", "msg", "x", "dangling")
+	PrintSection("Log configuration", "LOG_LEVEL (env)", "info", "msg", "x", "dangling")
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	require.Len(t, lines, 1)
 	var got map[string]string
@@ -47,22 +47,38 @@ func TestSection_NotTerminal_OneJSONLine(t *testing.T) {
 	}, got)
 }
 
-func TestSection_NotTerminal_EscapesValues(t *testing.T) {
+func TestPrintSection_NotTerminal_EscapesValues(t *testing.T) {
 	buf := setup(t, false)
-	Section("DB", "dsn", "a=\"b\"\nc")
+	PrintSection("DB", "dsn", "a=\"b\"\nc")
 	var got map[string]string
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
 	assert.Equal(t, "a=\"b\"\nc", got["dsn"])
 }
 
-func TestSection_Terminal_AlignedText(t *testing.T) {
+func TestPrintSection_Terminal_AlignedText(t *testing.T) {
 	buf := setup(t, true)
-	Section("Log configuration", "LOG_LEVEL (env)", "info")
+	PrintSection("Log configuration", "LOG_LEVEL (env)", "info")
 	assert.Equal(t, "\nLog configuration\n  LOG_LEVEL (env)        : info\n", buf.String())
 }
 
-func TestPrintf_OnlyInTerminal(t *testing.T) {
+func TestPrintToTerminal_OnlyInTerminal(t *testing.T) {
 	buf := setup(t, false)
-	Printf("booting %s\n", "x")
+	PrintToTerminal("booting %s\n", "x")
 	assert.Empty(t, buf.String())
+}
+
+func TestPrintList_Terminal_PrintsItems(t *testing.T) {
+	buf := setup(t, true)
+	PrintList("Routes configuration", []string{"GET    /a", "POST   /b"})
+	assert.Equal(t, "\nRoutes configuration\n  GET    /a\n  POST   /b\n\n", buf.String())
+}
+
+func TestPrintList_NotTerminal_PrintsCount(t *testing.T) {
+	buf := setup(t, false)
+	PrintList("Routes configuration", []string{"GET    /a", "POST   /b"})
+	var got map[string]string
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
+	assert.Equal(t, "Routes configuration", got["section"])
+	assert.Equal(t, "2", got["count"])
+	assert.NotContains(t, buf.String(), "/a")
 }

@@ -175,7 +175,7 @@ func newServer(cfg *Config) (*server, error) {
 		cfg = &Config{}
 	}
 
-	banner.Printf("\n⚡ fastecho %s: booting\n", version.Get())
+	banner.PrintToTerminal("\n⚡ fastecho %s: booting\n", version.Get())
 
 	err := s.setup(cfg)
 	if err != nil {
@@ -242,7 +242,7 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	banner.Section("Log configuration",
+	banner.PrintSection("Log configuration",
 		"LOG_LEVEL (env)", logLevel,
 		"EchoZap level", s.Logger.Level().String(),
 	)
@@ -311,7 +311,7 @@ func (s *server) setupRouter(cfg *Config) error {
 				return errors.New("error registering plugin validation: " + err.Error())
 			}
 		}
-		banner.Printf("Registering plugin routes\n")
+		banner.PrintToTerminal("Registering plugin routes\n")
 		if err = plugin.Routes(s.Echo, fastechoRouter); err != nil {
 			return errors.New("error registering plugin routes: " + err.Error())
 		}
@@ -413,7 +413,7 @@ func (s *server) run(host string, port string) error {
 	// cannot help on SIGKILL / kernel OOM-kill, where the process dies instantly.
 	debug.SetTraceback("all")
 
-	banner.Section("Server configuration", "address", net.JoinHostPort(host, port), "fastecho version", version.Get())
+	banner.PrintSection("Server configuration", "address", net.JoinHostPort(host, port), "fastecho version", version.Get())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
