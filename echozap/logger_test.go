@@ -87,3 +87,8 @@ func TestZapLevel(t *testing.T) {
 	assert.Equal(t, zapcore.WarnLevel, ZapLevel("warn"))
 	assert.Equal(t, zapcore.ErrorLevel, ZapLevel("error"))
 }
+
+func TestNewConfig_NoSamplingAtDebug(t *testing.T) {
+	assert.Nil(t, newConfig("debug", Options{}).Sampling)
+	assert.NotNil(t, newConfig("info", Options{}).Sampling)
+}

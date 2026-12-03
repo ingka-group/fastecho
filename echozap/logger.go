@@ -64,6 +64,9 @@ func newConfig(level string, o Options) zap.Config {
 	config.EncoderConfig.EncodeCaller = zapcore.FullCallerEncoder
 	config.OutputPaths = []string{"stdout"}
 	config.DisableStacktrace = o.Tracing
+	if level == env.DebugLogLevel {
+		config.Sampling = nil
+	}
 
 	return config
 }
