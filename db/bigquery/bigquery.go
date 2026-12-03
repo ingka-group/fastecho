@@ -30,7 +30,7 @@ import (
 	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
-// DefaultSlowQueryThreshold is the slow-query threshold when no db.WithSlowQueryThreshold is given.
+// DefaultSlowQueryThreshold is the slow-query threshold when no db.WithLogSlowQueries is given.
 const DefaultSlowQueryThreshold = 2 * time.Second
 
 // New opens a gorm database on BigQuery project projectID. dataset may be

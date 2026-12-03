@@ -13,7 +13,7 @@ if err != nil {
 }
 
 // set up a DB and pass it to handler as you like
-// optionally you can pass db.Option values (e.g. db.WithGormConfig, db.WithSlowQueryThreshold)
+// optionally you can pass db.Option values (e.g. db.WithGormConfig, db.WithLogSlowQueries)
 db, err := postgres.New()
 if err != nil {
     log.Fatalf("failed to connect to the database: %s", err)
@@ -310,7 +310,7 @@ pg, err := postgres.New()                                    // DB_* env vars + 
 pg, err = postgres.Open(dsn)                                 // explicit DSN (no DB_* env vars or migrations)
 bq, err := bigquery.New("my-project", "my_dataset")          // dataset may be empty
 bq, err = bigquery.Open("bigquery://my-project/EU/my_dataset")
-pg, err = postgres.New(db.WithSlowQueryThreshold(time.Second)) // with options
+pg, err = postgres.New(db.WithLogSlowQueries(time.Second))    // with options
 ```
 
 - `postgres.New(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
@@ -320,12 +320,11 @@ pg, err = postgres.New(db.WithSlowQueryThreshold(time.Second)) // with options
 
 Options:
 
-| Option                           | Effect                                                                               |
-|----------------------------------|--------------------------------------------------------------------------------------|
-| `db.WithSlowQueryThreshold(d)`   | Log queries slower than `d` as `slow query`. `0` turns it off.                       |
-| `db.WithMaxLoggedSQLBytes(n)`    | Cut recorded SQL to `n` bytes (default `2048`, Tempo's attribute limit). `0` turns it off. |
-| `db.WithLogger(z)`               | Log through your `*zap.Logger` instead of a new `echozap` one.                       |
-| `db.WithGormConfig(cfg)`         | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.           |
+| Option                       | Effect                                                                      |
+|------------------------------|-----------------------------------------------------------------------------|
+| `db.WithLogSlowQueries(d)`   | Log queries slower than `d` as `slow query`. `0` turns it off.              |
+| `db.WithLogger(z)`           | Log through your `*zap.Logger` instead of a new `echozap` one.              |
+| `db.WithGormConfig(cfg)`     | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
 
 Default slow-query thresholds: Postgres `200ms`, BigQuery `2s`.
 

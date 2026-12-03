@@ -55,9 +55,9 @@ func TestOpen_WithNilGormConfigIsNoOp(t *testing.T) {
 	assert.IsType(t, &gormLogger{}, gdb.Config.Logger)
 }
 
-func TestOpen_SlowQueryThresholdOption(t *testing.T) {
+func TestOpen_LogSlowQueriesOption(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
-	gdb, err := Open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithSlowQueryThreshold(time.Nanosecond))
+	gdb, err := Open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithLogSlowQueries(time.Nanosecond))
 	require.NoError(t, err)
 	gdb.Config.Logger.Trace(context.Background(), time.Now().Add(-time.Millisecond), func() (string, int64) { return "SELECT 1", 0 }, nil)
 	assert.Equal(t, 1, logs.FilterMessage("slow query").Len())
@@ -83,25 +83,4 @@ func TestSlowQueryThreshold_NilDB(t *testing.T) {
 	d, ok := SlowQueryThreshold(nil)
 	assert.False(t, ok)
 	assert.Zero(t, d)
-}
-
-func TestOpen_MaxLoggedSQLBytesOption(t *testing.T) {
-	core, logs := observer.New(zapcore.DebugLevel)
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithLogger(zap.New(core)), WithMaxLoggedSQLBytes(16))
-	require.NoError(t, err)
-	gdb.Config.Logger.Trace(context.Background(), time.Now(), func() (string, int64) { return "UPDATE orders SET status = 'shipped' WHERE id = 1", 1 }, nil)
-	require.Equal(t, 1, logs.Len())
-	got, _ := logs.All()[0].ContextMap()["sql"].(string)
-	assert.Equal(t, "UPDATE orders SE", got)
-}
-
-func TestOpen_MaxLoggedSQLBytesZeroDisablesTruncation(t *testing.T) {
-	core, logs := observer.New(zapcore.DebugLevel)
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithLogger(zap.New(core)), WithMaxLoggedSQLBytes(0))
-	require.NoError(t, err)
-	long := "UPDATE orders SET note = '" + string(make([]byte, 3000)) + "'"
-	gdb.Config.Logger.Trace(context.Background(), time.Now(), func() (string, int64) { return long, 1 }, nil)
-	require.Equal(t, 1, logs.Len())
-	got, _ := logs.All()[0].ContextMap()["sql"].(string)
-	assert.Equal(t, len(long), len(got))
 }

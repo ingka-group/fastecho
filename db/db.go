@@ -25,7 +25,6 @@ import (
 
 type options struct {
 	slowQueryThreshold time.Duration
-	maxLoggedSQLBytes  int
 	logger             *zap.Logger
 	gormConfig         *gorm.Config
 }
@@ -33,17 +32,9 @@ type options struct {
 // Option changes how Open sets up the database.
 type Option func(*options)
 
-// WithSlowQueryThreshold logs queries slower than d as warnings. 0 disables slow-query logging.
-func WithSlowQueryThreshold(d time.Duration) Option {
-	return func(o *options) { o.slowQueryThreshold = d }
-}
-
-// WithMaxLoggedSQLBytes limits recorded SQL (in logs and spans) to n bytes
-// (UTF-8 safe). Values <= 0 disable truncation. Defaults to
-// DefaultMaxLoggedSQLBytes (2048), matching Tempo's 2048-byte per-attribute
-// limit.
-func WithMaxLoggedSQLBytes(n int) Option {
-	return func(o *options) { o.maxLoggedSQLBytes = n }
+// WithLogSlowQueries logs queries slower than threshold as warnings. 0 disables slow-query logging.
+func WithLogSlowQueries(threshold time.Duration) Option {
+	return func(o *options) { o.slowQueryThreshold = threshold }
 }
 
 // WithLogger writes the gorm logs through z instead of a new echozap logger.
@@ -59,13 +50,10 @@ func WithGormConfig(cfg *gorm.Config) Option {
 
 // Open opens a gorm database. When no custom gorm logger is provided via
 // WithGormConfig, it sets a JSON logger on zap with defaultSlowQueryThreshold,
-// unless WithSlowQueryThreshold overrides it.
+// unless WithLogSlowQueries overrides it.
 // Driver packages such as db/postgres and db/bigquery call Open.
 func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
-	o := options{
-		slowQueryThreshold: defaultSlowQueryThreshold,
-		maxLoggedSQLBytes:  DefaultMaxLoggedSQLBytes,
-	}
+	o := options{slowQueryThreshold: defaultSlowQueryThreshold}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&o)
@@ -85,7 +73,7 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 				return nil, err
 			}
 		}
-		c.Logger = newLogger(z, o.slowQueryThreshold, o.maxLoggedSQLBytes)
+		c.Logger = NewLogger(z, o.slowQueryThreshold)
 	}
 
 	return gorm.Open(dialector, &c)
