@@ -166,9 +166,9 @@ func (r *Router) Setup() error {
 	return nil
 }
 
-// PrintRoutes prints all the available routes registered in the Echo framework,
-// sorted by path then method so the boot output is stable across restarts.
-func (r *Router) PrintRoutes(e *echo.Echo) {
+// SortedRoutes returns all routes registered in Echo formatted as "METHOD /path",
+// sorted by path then method so startup output is stable across restarts.
+func (r *Router) SortedRoutes(e *echo.Echo) []string {
 	routes := e.Routes()
 	slices.SortFunc(routes, func(a, b *echo.Route) int {
 		if a.Path != b.Path {
@@ -176,11 +176,12 @@ func (r *Router) PrintRoutes(e *echo.Echo) {
 		}
 		return strings.Compare(a.Method, b.Method)
 	})
-	fmt.Println("\nRoutes configuration")
-	for _, route := range routes {
-		fmt.Printf("  %-6s %s\n", route.Method, route.Path)
+
+	items := make([]string, len(routes))
+	for i, route := range routes {
+		items[i] = fmt.Sprintf("%s %s", route.Method, route.Path)
 	}
-	fmt.Println()
+	return items
 }
 
 // serveSwaggerUI serves the swagger UI.

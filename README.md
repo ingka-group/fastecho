@@ -67,6 +67,8 @@ if err := fastecho.Run(&config); err != nil {
 
 We integrated `go.uber.org/zap`
 
+At startup fastecho logs its resolved configuration as structured JSON lines (`"msg":"startup"`, `"section":"<title>"`, and routes as a JSON array under `routes`). Startup lines always emit at `info` level so restarts and configuration remain visible even when `LOG_LEVEL` is set higher.
+
 ### Request context
 
 Fastecho injects a request-scoped logger, tracer, and request ID into the request's `context.Context`. Access them via the `fctx` package:

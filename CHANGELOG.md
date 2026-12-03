@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format is based on
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0/) — while on `0.x`,
 minor releases may include breaking changes.
 
+## v0.18.0
+
+### Changed
+
+- Startup output is now emitted as structured JSON lines via zap (`internal/startuplog`), always at `info` level so startup configuration and restarts are visible even when `LOG_LEVEL` is `prod`/`warn`/`error`.
+- The routes section logs the sorted routes as a JSON array under `routes` on one line instead of one plain-text line per route.
+- Echo's `⇨ http server started on ...` line is hidden, and incidental plain-text boot notices (missing `.env`, "Registering plugin routes") are removed.
+- `telemetry.Providers.PrintConfiguration` is replaced by `Info()`, and `router.Router.PrintRoutes` by `SortedRoutes(e)` so sub-packages return data and `fastecho` owns startup logging.
+
 ## v0.17.0
 
 ### Added

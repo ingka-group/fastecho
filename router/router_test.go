@@ -12,16 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package banner prints the startup banner sections, so every section of the
-// boot output shares one format and column width.
-package banner
+package router
 
-import "fmt"
+import (
+	"testing"
 
-// Section prints a titled key/value block on stdout. kvs alternate key, value.
-func Section(title string, kvs ...string) {
-	fmt.Printf("\n%s\n", title)
-	for i := 0; i+1 < len(kvs); i += 2 {
-		fmt.Printf("  %-22s : %s\n", kvs[i], kvs[i+1])
-	}
+	"github.com/labstack/echo/v4"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestSortedRoutes(t *testing.T) {
+	e := echo.New()
+	e.POST("/b", nil)
+	e.GET("/a", nil)
+
+	got := (&Router{}).SortedRoutes(e)
+	assert.Equal(t, []string{"GET /a", "POST /b"}, got)
 }

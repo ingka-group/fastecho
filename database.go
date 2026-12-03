@@ -23,12 +23,13 @@ import (
 	"time"
 
 	"github.com/pressly/goose/v3"
+	"go.uber.org/zap"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
 	"github.com/ingka-group/fastecho/env"
-	"github.com/ingka-group/fastecho/internal/banner"
+	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
 const (
@@ -126,10 +127,10 @@ func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
 	}
 
 	_, gormLevelStr := gormLogLevel(logLevel)
-	banner.Section("Database configuration",
-		"LOG_LEVEL (env)", logLevel,
-		"GORM level", gormLevelStr,
-		"DB_QUERY_EXEC_MODE (env)", queryExecMode,
+	startuplog.Section("Database configuration",
+		zap.String("log_level_env", logLevel),
+		zap.String("gorm_level", gormLevelStr),
+		zap.String("db_query_exec_mode_env", queryExecMode),
 	)
 
 	sqlDb, err := db.DB()

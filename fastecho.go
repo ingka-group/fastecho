@@ -37,7 +37,7 @@ import (
 	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/env"
 	"github.com/ingka-group/fastecho/fctx"
-	"github.com/ingka-group/fastecho/internal/banner"
+	"github.com/ingka-group/fastecho/internal/startuplog"
 	"github.com/ingka-group/fastecho/internal/version"
 	"github.com/ingka-group/fastecho/router"
 	"github.com/ingka-group/fastecho/telemetry"
@@ -121,7 +121,9 @@ func Run(cfg *Config) error {
 		return err
 	}
 
-	s.Router.PrintRoutes(s.Echo)
+	startuplog.Section("Routes configuration",
+		zap.Strings("routes", s.Router.SortedRoutes(s.Echo)),
+	)
 
 	return s.run(s.envs[hostname].Value, s.envs[port].Value)
 }
@@ -174,8 +176,6 @@ func newServer(cfg *Config) (*server, error) {
 		cfg = &Config{}
 	}
 
-	fmt.Printf("\n⚡ fastecho %s: booting\n", version.Get())
-
 	err := s.setup(cfg)
 	if err != nil {
 		return nil, err
@@ -188,6 +188,9 @@ func newServer(cfg *Config) (*server, error) {
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
+	s.Echo.HidePort = true
+
+	startuplog.Info("startup", zap.String("fastecho_version", version.Get()))
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -240,15 +243,15 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	banner.Section("Log configuration",
-		"LOG_LEVEL (env)", logLevel,
-		"EchoZap level", s.Logger.Level().String(),
+	startuplog.Section("Log configuration",
+		zap.String("log_level_env", logLevel),
+		zap.String("echozap_level", s.Logger.Level().String()),
 	)
 
 	return nil
 }
 
-// setupTelemetry starts the telemetry providers and prints their resolved
+// setupTelemetry starts the telemetry providers and logs their resolved
 // configuration.
 func (s *server) setupTelemetry(cfg *Config) error {
 	providers, err := telemetry.Init(context.Background(), telemetry.Config{
@@ -269,9 +272,37 @@ func (s *server) setupTelemetry(cfg *Config) error {
 		metric.WithUnit("{failure}"),
 	)
 
-	s.Providers.PrintConfiguration()
+	s.logTelemetryConfig(s.Providers.Info())
 
 	return nil
+}
+
+func (s *server) logTelemetryConfig(info telemetry.Info) {
+	fields := []zap.Field{
+		zap.String("service_name", info.ServiceName),
+		zap.Bool("traces_enabled", info.TracesEnabled),
+	}
+	if info.TracesEnabled {
+		fields = append(fields, zap.String("traces_exporter", info.TracesExporter))
+		if info.TracesOTLPProtocol != "" {
+			fields = append(fields,
+				zap.String("traces_otlp_protocol", info.TracesOTLPProtocol),
+				zap.String("traces_otlp_endpoint", info.TracesOTLPEndpoint),
+			)
+		}
+	}
+	fields = append(fields, zap.Bool("metrics_enabled", info.MetricsEnabled))
+	if info.MetricsEnabled {
+		fields = append(fields, zap.String("metrics_exporter", info.MetricsExporter))
+	}
+	fields = append(fields, zap.String("metrics_delivery", info.MetricsDelivery))
+	if info.MetricsOTLPProtocol != "" {
+		fields = append(fields,
+			zap.String("metrics_otlp_protocol", info.MetricsOTLPProtocol),
+			zap.String("metrics_otlp_endpoint", info.MetricsOTLPEndpoint),
+		)
+	}
+	startuplog.Section("Telemetry configuration", fields...)
 }
 
 // setupRouter builds the router and validator, then registers caller and plugin
@@ -309,7 +340,6 @@ func (s *server) setupRouter(cfg *Config) error {
 				return errors.New("error registering plugin validation: " + err.Error())
 			}
 		}
-		fmt.Println("Registering plugin routes")
 		if err = plugin.Routes(s.Echo, fastechoRouter); err != nil {
 			return errors.New("error registering plugin routes: " + err.Error())
 		}
