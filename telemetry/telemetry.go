@@ -82,6 +82,12 @@ func applyOTelEnvDefaults(cfg Config) error {
 	return nil
 }
 
+// TracesEnabled reports whether traces are exported: tracing is not skipped
+// and OTEL_TRACES_EXPORTER is not "none".
+func TracesEnabled(skip bool) bool {
+	return !skip && !strings.EqualFold(strings.TrimSpace(os.Getenv(otelTracesExporter)), "none")
+}
+
 // Config carries only wiring that has no env equivalent; behavior values
 // (endpoint, sampling, exporter) come from OTEL_* env so there is one source of
 // truth per setting.

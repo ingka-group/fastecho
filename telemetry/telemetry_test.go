@@ -327,3 +327,24 @@ func TestInit_ShutdownIsNilSafeAndIdempotent(t *testing.T) {
 	var nilP *telemetry.Providers
 	require.NoError(t, nilP.Shutdown(context.Background()))
 }
+
+func TestTracesEnabled(t *testing.T) {
+	tests := []struct {
+		name     string
+		skip     bool
+		exporter string
+		want     bool
+	}{
+		{"default exporter", false, "", true},
+		{"otlp", false, "otlp", true},
+		{"none", false, "none", false},
+		{"NONE", false, "NONE", false},
+		{"skipped", true, "otlp", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("OTEL_TRACES_EXPORTER", tt.exporter)
+			assert.Equal(t, tt.want, telemetry.TracesEnabled(tt.skip))
+		})
+	}
+}
