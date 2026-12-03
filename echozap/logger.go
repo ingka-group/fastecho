@@ -53,17 +53,27 @@ func NewWithOptions(o Options) (*zap.Logger, error) {
 	return newConfig(env.GetLogLevel(), o).Build()
 }
 
-// newConfig builds the same JSON config for every level.
+// newConfig builds the same JSON config for every level, starting from zap's
+// production config so all environments log alike.
 func newConfig(level string, o Options) zap.Config {
 	config := zap.NewProductionConfig()
 	config.Level = zap.NewAtomicLevelAt(ZapLevel(level))
 
 	// Use lowercase to prevent flakiness in log coloring in common tooling like Loki.
 	config.EncoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
+
+	// Use human-readable timestamp
 	config.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
+
+	// Full path, so a reader can open the file that logged the line.
 	config.EncoderConfig.EncodeCaller = zapcore.FullCallerEncoder
+
+	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
+
 	config.DisableStacktrace = o.Tracing
+
+	// Keep every line while debugging; sampling drops repeated messages.
 	if level == env.DebugLogLevel {
 		config.Sampling = nil
 	}
