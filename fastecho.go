@@ -413,7 +413,7 @@ func (s *server) run(host string, port string) error {
 	// cannot help on SIGKILL / kernel OOM-kill, where the process dies instantly.
 	debug.SetTraceback("all")
 
-	banner.PrintSection("Server configuration", "address", net.JoinHostPort(host, port), "fastecho version", version.Get())
+	banner.PrintSection("Server configuration", "Address", net.JoinHostPort(host, port), "Fastecho version", version.Get())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

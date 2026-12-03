@@ -49,10 +49,12 @@ func TestPrintSection_NotTerminal_OneJSONLine(t *testing.T) {
 
 func TestPrintSection_NotTerminal_EscapesValues(t *testing.T) {
 	buf := setup(t, false)
-	PrintSection("DB", "dsn", "a=\"b\"\nc")
+	PrintSection("DB", "dsn", "a=\"b\"\nc&d=<e>")
+	assert.NotContains(t, buf.String(), `\u0026`)
+	assert.NotContains(t, buf.String(), `\u003c`)
 	var got map[string]string
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
-	assert.Equal(t, "a=\"b\"\nc", got["dsn"])
+	assert.Equal(t, "a=\"b\"\nc&d=<e>", got["dsn"])
 }
 
 func TestPrintSection_Terminal_AlignedText(t *testing.T) {

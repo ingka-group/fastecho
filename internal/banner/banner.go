@@ -60,7 +60,7 @@ func PrintList(title, key string, items []string) {
 	}
 	line := newStartupLine(title)
 	line[safeKey(line, key)] = items
-	_ = json.NewEncoder(out).Encode(line)
+	writeJSON(line)
 }
 
 // PrintSection prints a titled key/value block on stdout. kvs alternate key, value.
@@ -78,7 +78,13 @@ func PrintSection(title string, kvs ...string) {
 	for i := 0; i+1 < len(kvs); i += 2 {
 		line[safeKey(line, kvs[i])] = kvs[i+1]
 	}
-	_ = json.NewEncoder(out).Encode(line)
+	writeJSON(line)
+}
+
+func writeJSON(line map[string]any) {
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(line)
 }
 
 func newStartupLine(title string) map[string]any {

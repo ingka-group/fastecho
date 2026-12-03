@@ -14,13 +14,15 @@
 
 package banner
 
-import (
-	"io"
-	"testing"
-)
+import "io"
+
+type testHelper interface {
+	Helper()
+	Cleanup(func())
+}
 
 // SetForTest sends banner output to w and fixes the terminal mode until the test ends.
-func SetForTest(t testing.TB, w io.Writer, isTerminal bool) {
+func SetForTest(t testHelper, w io.Writer, isTerminal bool) {
 	t.Helper()
 	oldOut, oldTerm := out, terminal
 	out, terminal = w, isTerminal
