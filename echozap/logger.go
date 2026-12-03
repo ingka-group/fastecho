@@ -43,7 +43,7 @@ type Options struct {
 }
 
 // New provides a JSON structured logger that writes to stdout.
-// The level is read from LOG_LEVEL, defaulting to debug when unset or unknown.
+// The level is read from LOG_LEVEL, defaulting to info when unset or unknown.
 func New() (*zap.Logger, error) {
 	return NewWithOptions(Options{})
 }
