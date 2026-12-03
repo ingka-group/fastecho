@@ -323,6 +323,7 @@ Options:
 | Option                          | Effect                                                                      |
 |---------------------------------|-----------------------------------------------------------------------------|
 | `db.WithSlowQueryThreshold(d)`  | Log queries slower than `d` as `slow query`. `0` turns it off.              |
+| `db.WithMaxQueryBytes(n)`       | Cut logged SQL to `n` bytes (default `2048`). `0` disables truncation.      |
 | `db.WithLogger(z)`              | Log through your `*zap.Logger` instead of a new `echozap` one.              |
 | `db.WithGormConfig(cfg)`        | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
 

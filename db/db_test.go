@@ -84,3 +84,24 @@ func TestSlowQueryThreshold_NilDB(t *testing.T) {
 	assert.False(t, ok)
 	assert.Zero(t, d)
 }
+
+func TestOpen_MaxQueryBytesOption(t *testing.T) {
+	core, logs := observer.New(zapcore.DebugLevel)
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithLogger(zap.New(core)), WithMaxQueryBytes(16))
+	require.NoError(t, err)
+	gdb.Config.Logger.Trace(context.Background(), time.Now(), func() (string, int64) { return "UPDATE orders SET status = 'shipped' WHERE id = 1", 1 }, nil)
+	require.Equal(t, 1, logs.Len())
+	got, _ := logs.All()[0].ContextMap()["sql"].(string)
+	assert.Equal(t, "UPDATE orders SE", got)
+}
+
+func TestOpen_MaxQueryBytesZeroDisablesTruncation(t *testing.T) {
+	core, logs := observer.New(zapcore.DebugLevel)
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithLogger(zap.New(core)), WithMaxQueryBytes(0))
+	require.NoError(t, err)
+	long := "UPDATE orders SET note = '" + string(make([]byte, 3000)) + "'"
+	gdb.Config.Logger.Trace(context.Background(), time.Now(), func() (string, int64) { return long, 1 }, nil)
+	require.Equal(t, 1, logs.Len())
+	got, _ := logs.All()[0].ContextMap()["sql"].(string)
+	assert.Equal(t, len(long), len(got))
+}

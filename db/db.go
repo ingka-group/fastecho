@@ -25,6 +25,7 @@ import (
 
 type options struct {
 	slowQueryThreshold time.Duration
+	maxQueryBytes      int
 	logger             *zap.Logger
 	gormConfig         *gorm.Config
 }
@@ -35,6 +36,12 @@ type Option func(*options)
 // WithSlowQueryThreshold logs queries slower than d as warnings. 0 disables slow-query logging.
 func WithSlowQueryThreshold(d time.Duration) Option {
 	return func(o *options) { o.slowQueryThreshold = d }
+}
+
+// WithMaxQueryBytes limits logged SQL to n bytes (UTF-8 safe). Values <= 0
+// disable truncation. Defaults to DefaultMaxQueryBytes (2048).
+func WithMaxQueryBytes(n int) Option {
+	return func(o *options) { o.maxQueryBytes = n }
 }
 
 // WithLogger writes the gorm logs through z instead of a new echozap logger.
@@ -53,7 +60,10 @@ func WithGormConfig(cfg *gorm.Config) Option {
 // unless WithSlowQueryThreshold overrides it.
 // Driver packages such as db/postgres and db/bigquery call Open.
 func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
-	o := options{slowQueryThreshold: defaultSlowQueryThreshold}
+	o := options{
+		slowQueryThreshold: defaultSlowQueryThreshold,
+		maxQueryBytes:      DefaultMaxQueryBytes,
+	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&o)
@@ -73,7 +83,7 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 				return nil, err
 			}
 		}
-		c.Logger = NewLogger(z, o.slowQueryThreshold)
+		c.Logger = newLogger(z, o.slowQueryThreshold, o.maxQueryBytes)
 	}
 
 	return gorm.Open(dialector, &c)

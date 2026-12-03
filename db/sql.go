@@ -18,16 +18,16 @@ import (
 	"unicode/utf8"
 )
 
-// Tempo stores at most 2048 bytes per attribute, and a batch insert with
-// inline values can be megabytes, so the SQL in logs and spans is cut.
-const maxQueryBytes = 2048
+// DefaultMaxQueryBytes is the default byte limit for SQL recorded in logs and
+// spans. Large bulk INSERT or UPDATE statements can otherwise be megabytes.
+const DefaultMaxQueryBytes = 2048
 
-func truncateSQL(q string) string {
-	if len(q) <= maxQueryBytes {
+func truncateSQL(q string, maxBytes int) string {
+	if maxBytes <= 0 || len(q) <= maxBytes {
 		return q
 	}
 
-	end := maxQueryBytes
+	end := maxBytes
 	for end > 0 && !utf8.RuneStart(q[end]) {
 		end--
 	}
