@@ -1,0 +1,118 @@
+// Copyright © 2026 Ingka Holding B.V. All Rights Reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// You may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// 	  http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package db
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+func observed(lvl zapcore.Level) (*zap.Logger, *observer.ObservedLogs) {
+	core, logs := observer.New(lvl)
+	return zap.New(core), logs
+}
+
+func traceQuery(ctx context.Context, l logger.Interface, elapsed time.Duration, err error) {
+	l.Trace(ctx, time.Now().Add(-elapsed), func() (string, int64) { return "SELECT 1", 3 }, err)
+}
+
+func TestLogger_InfoLevelLogsOnlySlowQueries(t *testing.T) {
+	z, logs := observed(zapcore.InfoLevel)
+	l := NewLogger(z, 200*time.Millisecond)
+	traceQuery(context.Background(), l, 10*time.Millisecond, nil)
+	traceQuery(context.Background(), l, 300*time.Millisecond, nil)
+	require.Equal(t, 1, logs.Len())
+	e := logs.All()[0]
+	assert.Equal(t, zapcore.WarnLevel, e.Level)
+	assert.Equal(t, "slow query", e.Message)
+	assert.Equal(t, "SELECT 1", e.ContextMap()["sql"])
+	assert.EqualValues(t, 3, e.ContextMap()["rows"])
+	assert.Contains(t, e.ContextMap(), "caller")
+	assert.Contains(t, e.ContextMap(), "elapsed_ms")
+}
+
+func TestLogger_DebugLevelLogsEveryQuery(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	traceQuery(context.Background(), NewLogger(z, time.Second), time.Millisecond, nil)
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.DebugLevel, logs.All()[0].Level)
+	assert.Equal(t, "query", logs.All()[0].Message)
+}
+
+func TestLogger_ZeroThresholdDisablesSlowLogging(t *testing.T) {
+	z, logs := observed(zapcore.InfoLevel)
+	traceQuery(context.Background(), NewLogger(z, 0), time.Hour, nil)
+	assert.Zero(t, logs.Len())
+}
+
+func TestLogger_ErrorsButNotRecordNotFound(t *testing.T) {
+	z, logs := observed(zapcore.ErrorLevel)
+	l := NewLogger(z, 0)
+	traceQuery(context.Background(), l, time.Hour, gorm.ErrRecordNotFound)
+	traceQuery(context.Background(), l, time.Millisecond, errors.New("boom"))
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.ErrorLevel, logs.All()[0].Level)
+	assert.Equal(t, "query failed", logs.All()[0].Message)
+}
+
+func TestLogger_SilentLogsNothing(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	traceQuery(context.Background(), NewLogger(z, time.Millisecond).LogMode(logger.Silent), time.Hour, errors.New("boom"))
+	assert.Zero(t, logs.Len())
+}
+
+func TestLogger_NoTraceFieldsWithoutSpan(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	traceQuery(context.Background(), NewLogger(z, time.Second), time.Millisecond, nil)
+	assert.NotContains(t, logs.All()[0].ContextMap(), "trace_id")
+}
+
+func TestLogger_AddsTraceIDFromContext(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	ctx := trace.ContextWithSpanContext(context.Background(), trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{1}, SpanID: trace.SpanID{1}, TraceFlags: trace.FlagsSampled,
+	}))
+	traceQuery(ctx, NewLogger(z, time.Second), time.Millisecond, nil)
+	assert.Equal(t, "01000000000000000000000000000000", logs.All()[0].ContextMap()["trace_id"])
+}
+
+func TestLogger_TruncatesLongSQL(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	huge := "INSERT INTO t VALUES " + strings.Repeat("('é'),", 10<<20/7)
+	NewLogger(z, time.Second).Trace(context.Background(), time.Now(), func() (string, int64) { return huge, 1 }, nil)
+	got, _ := logs.All()[0].ContextMap()["sql"].(string)
+	assert.LessOrEqual(t, len(got), 2048)
+	assert.True(t, utf8.ValidString(got))
+}
+
+func TestTruncateSQL_KeepsValidUTF8(t *testing.T) {
+	q := strings.Repeat("é", 2000) // 4000 bytes
+	got := truncateSQL(q)
+	assert.LessOrEqual(t, len(got), 2048)
+	assert.True(t, utf8.ValidString(got))
+}
