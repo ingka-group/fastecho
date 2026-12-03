@@ -46,7 +46,6 @@ const (
 	dbMaxOpenConn     = "DB_MAX_OPEN_CONNECTIONS"
 	dbMaxIdleConn     = "DB_MAX_IDLE_CONNECTIONS"
 	dbMaxConnLifeTime = "DB_CONNECTION_MAX_LIFETIME"
-	dbQueryExecMode   = "DB_QUERY_EXEC_MODE"
 )
 
 var (
@@ -75,10 +74,6 @@ var (
 		},
 		dbMaxConnLifeTime: {
 			DefaultValue: "1h",
-		},
-		// Validated by pgx when the connection string is parsed. Empty keeps the pgx default.
-		dbQueryExecMode: {
-			Optional: true,
 		},
 		env.LogLevel: env.NewLogLevelVar(),
 	}
@@ -120,11 +115,6 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	queryExecMode := dbConf.QueryExecMode
-	if queryExecMode == "" {
-		queryExecMode = "pgx default"
-	}
-
 	slow := "custom logger"
 	if t, ok := db.SlowThreshold(gdb); ok {
 		slow = t.String()
@@ -132,7 +122,6 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 	banner.Section("Database configuration",
 		"LOG_LEVEL (env)", env.GetLogLevel(),
 		"slow threshold", slow,
-		"DB_QUERY_EXEC_MODE (env)", queryExecMode,
 	)
 
 	sqlDb, err := gdb.DB()
@@ -169,7 +158,6 @@ func loadConfig() (*dbConfig, error) {
 		MaxIdleConn:     dbEnvs[dbMaxIdleConn].IntValue,
 		MaxOpenedConn:   dbEnvs[dbMaxOpenConn].IntValue,
 		ConnMaxLifetime: lifetime,
-		QueryExecMode:   dbEnvs[dbQueryExecMode].Value,
 	}, nil
 }
 
@@ -185,7 +173,6 @@ type dbConfig struct {
 	MaxIdleConn     int
 	MaxOpenedConn   int
 	ConnMaxLifetime time.Duration
-	QueryExecMode   string
 }
 
 // setup creates a new database based on the configuration given.
@@ -209,7 +196,7 @@ func (c *dbConfig) setup(opts ...db.Option) (*gorm.DB, error) {
 
 // buildDSN builds the Data Source Name (DSN) which represents the database connection string.
 func (c *dbConfig) buildDSN() string {
-	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=%v TimeZone=%s",
+	return fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=%v TimeZone=%s",
 		c.Hostname,
 		c.Username,
 		c.Password,
@@ -217,12 +204,6 @@ func (c *dbConfig) buildDSN() string {
 		c.Port,
 		c.SSLMode,
 		c.TimeZone)
-
-	if c.QueryExecMode != "" {
-		dsn += " default_query_exec_mode=" + c.QueryExecMode
-	}
-
-	return dsn
 }
 
 // migrateDB migrates the database to the latest version using goose.

@@ -15,7 +15,6 @@
 package postgres
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -31,9 +30,6 @@ func TestBuildDSN(t *testing.T) {
 	c := &dbConfig{Hostname: "h", Username: "u", Password: "p", Name: "n", Port: 5432, SSLMode: "disable", TimeZone: time.UTC}
 	got := c.buildDSN()
 	assert.Equal(t, "host=h user=u password=p dbname=n port=5432 sslmode=disable TimeZone=UTC", got)
-	c.QueryExecMode = "cache_describe"
-	got = c.buildDSN()
-	assert.True(t, strings.HasSuffix(got, " default_query_exec_mode=cache_describe"))
 }
 
 func TestOpen_EmptyDSNReturnsError(t *testing.T) {
@@ -48,11 +44,10 @@ func TestDefaultDSN(t *testing.T) {
 	t.Setenv(dbUsername, "svc")
 	t.Setenv(dbPassword, "secret")
 	t.Setenv(dbSSLMode, "disable")
-	t.Setenv(dbQueryExecMode, "cache_describe")
 
 	got, err := DefaultDSN()
 	require.NoError(t, err)
-	assert.Equal(t, "host=db.internal user=svc password=secret dbname=orders port=5433 sslmode=disable TimeZone=UTC default_query_exec_mode=cache_describe", got)
+	assert.Equal(t, "host=db.internal user=svc password=secret dbname=orders port=5433 sslmode=disable TimeZone=UTC", got)
 }
 
 func TestOpen_DoesNotRequireDBEnvVars(t *testing.T) {

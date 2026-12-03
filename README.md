@@ -313,8 +313,8 @@ bq, err = bigquery.Open("bigquery://my-project/EU/my_dataset")
 pg, err = postgres.New(db.WithSlowThreshold(time.Second))    // with options
 ```
 
-- `postgres.New(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`, `DB_QUERY_EXEC_MODE`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
-- `postgres.Open(dsn, opts...)` opens any Postgres DSN without reading `DB_*` env vars or running migrations. Use `postgres.DefaultDSN()` if you want to start from the `DB_*` DSN and append extra parameters.
+- `postgres.New(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
+- `postgres.Open(dsn, opts...)` opens any Postgres DSN without reading `DB_*` env vars or running migrations. Use `postgres.DefaultDSN()` if you want to start from the `DB_*` DSN and append extra pgx parameters (for example `default_query_exec_mode=cache_describe`).
 - `bigquery.New(projectID, dataset, opts...)` needs a project id. With an empty dataset, name tables as `dataset.table`.
 - `bigquery.Open(dsn, opts...)` opens any BigQuery DSN (for example, to pass a location or emulator endpoint).
 

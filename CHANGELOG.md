@@ -35,6 +35,11 @@ minor releases may include breaking changes.
 
 - `fastecho.NewDB`: use `postgres.New`.
 
+### Removed
+
+- `DB_QUERY_EXEC_MODE`: append `default_query_exec_mode=<mode>` to
+  `postgres.DefaultDSN()` and pass it to `postgres.Open`.
+
 ## v0.17.0
 
 ### Added
