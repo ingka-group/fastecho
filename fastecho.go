@@ -192,7 +192,7 @@ func (s *server) setup(cfg *Config) (err error) {
 	if err = s.loadEnv(cfg); err != nil {
 		return err
 	}
-	if err = s.setupLogger(); err != nil {
+	if err = s.setupLogger(cfg); err != nil {
 		return err
 	}
 	if err = s.setupTelemetry(cfg); err != nil {
@@ -230,19 +230,25 @@ func (s *server) loadEnv(cfg *Config) error {
 }
 
 // setupLogger builds the zap logger and reports the resolved log level.
-func (s *server) setupLogger() error {
-	// Normalized read (warn + dev fallback on unknown values) — the same value
-	// echozap.New builds the logger from, so the banner cannot disagree with it.
+func (s *server) setupLogger(cfg *Config) error {
+	// Normalized read (warn + info fallback on unknown values) — the same value
+	// echozap builds the logger from, so the banner cannot disagree with it.
 	logLevel := env.GetLogLevel()
-	logger, err := echozap.New()
+	tracing := telemetry.TracesEnabled(cfg.Opts.Tracing.Skip)
+	logger, err := echozap.NewWithOptions(echozap.Options{Tracing: tracing})
 	if err != nil {
 		return err
 	}
 	s.Logger = logger
 
+	stackTraces := "on error"
+	if tracing {
+		stackTraces = "off (tracing on)"
+	}
 	banner.Section("Log configuration",
 		"LOG_LEVEL (env)", logLevel,
 		"EchoZap level", s.Logger.Level().String(),
+		"Stack traces", stackTraces,
 	)
 
 	return nil

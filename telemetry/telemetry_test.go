@@ -327,3 +327,36 @@ func TestInit_ShutdownIsNilSafeAndIdempotent(t *testing.T) {
 	var nilP *telemetry.Providers
 	require.NoError(t, nilP.Shutdown(context.Background()))
 }
+
+func TestTracesEnabled(t *testing.T) {
+	tests := []struct {
+		name       string
+		skip       bool
+		exporter   string
+		sampler    string
+		samplerArg string
+		want       bool
+	}{
+		{"default exporter", false, "", "", "", true},
+		{"otlp", false, "otlp", "", "", true},
+		{"none", false, "none", "", "", false},
+		{"NONE is not none", false, "NONE", "", "", true},
+		{"skipped", true, "otlp", "", "", false},
+		{"always_off", false, "otlp", "always_off", "", false},
+		{"always_off case-insensitive", false, "otlp", " ALWAYS_OFF ", "", false},
+		{"traceidratio zero", false, "otlp", "traceidratio", "0", false},
+		{"traceidratio zero float", false, "otlp", "traceidratio", "0.0", false},
+		{"parentbased_traceidratio zero", false, "otlp", "parentbased_traceidratio", "0", false},
+		{"traceidratio nonzero", false, "otlp", "traceidratio", "0.1", true},
+		{"traceidratio unset arg defaults to 1.0", false, "otlp", "traceidratio", "", true},
+		{"traceidratio invalid arg defaults to 1.0", false, "otlp", "traceidratio", "bogus", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("OTEL_TRACES_EXPORTER", tt.exporter)
+			t.Setenv("OTEL_TRACES_SAMPLER", tt.sampler)
+			t.Setenv("OTEL_TRACES_SAMPLER_ARG", tt.samplerArg)
+			assert.Equal(t, tt.want, telemetry.TracesEnabled(tt.skip))
+		})
+	}
+}

@@ -46,6 +46,8 @@ import (
 const (
 	otelServiceName         = "OTEL_SERVICE_NAME"
 	otelTracesExporter      = "OTEL_TRACES_EXPORTER"
+	otelTracesSampler       = "OTEL_TRACES_SAMPLER"
+	otelTracesSamplerArg    = "OTEL_TRACES_SAMPLER_ARG"
 	otelMetricsExporter     = "OTEL_METRICS_EXPORTER"
 	otelOTLPProtocol        = "OTEL_EXPORTER_OTLP_PROTOCOL"
 	otelOTLPEndpoint        = "OTEL_EXPORTER_OTLP_ENDPOINT"
@@ -80,6 +82,32 @@ func applyOTelEnvDefaults(cfg Config) error {
 		}
 	}
 	return nil
+}
+
+// TracesEnabled reports whether traces are exported: tracing is not skipped,
+// OTEL_TRACES_EXPORTER is not "none", and the sampler does not drop all spans
+// (always_off or a traceidratio of 0).
+func TracesEnabled(skip bool) bool {
+	if skip || os.Getenv(otelTracesExporter) == "none" {
+		return false
+	}
+	return !samplerDisablesTraces()
+}
+
+func samplerDisablesTraces() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(otelTracesSampler))) {
+	case "always_off":
+		return true
+	case "traceidratio", "parentbased_traceidratio":
+		arg := strings.TrimSpace(os.Getenv(otelTracesSamplerArg))
+		if arg == "" {
+			return false
+		}
+		v, err := strconv.ParseFloat(arg, 64)
+		return err == nil && v == 0
+	default:
+		return false
+	}
 }
 
 // Config carries only wiring that has no env equivalent; behavior values

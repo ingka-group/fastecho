@@ -5,6 +5,26 @@ All notable changes to this project are documented here. The format is based on
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0/) — while on `0.x`,
 minor releases may include breaking changes.
 
+## v0.18.0
+
+### Added
+
+- `LOG_LEVEL` takes the standard values `debug`, `info`, `warn` and `error` (trimmed, case-insensitive).
+- `echozap.NewWithOptions` and `telemetry.TracesEnabled`.
+
+### Changed
+
+- Unset `LOG_LEVEL` now means `info`; before, it meant `dev` (debug). Unknown values also fall back to `info`.
+- One JSON log format in every environment. Before, `dev` and `test` used zap's development config, with a stack trace on every `warn`.
+- No `stacktrace` on error lines when traces are exported. Without traces, `error` lines and above keep their stack trace. Recovered panics still log their stack.
+- zap's production sampling (the first 100 identical messages per second, then every 100th) now applies to every level except `debug`, not only `prod`. `debug` logs every line.
+- Gorm logs warnings and slow queries at `LOG_LEVEL=warn` (the old `prod`), not only errors.
+
+### Deprecated
+
+- `LOG_LEVEL` values `dev`, `test` and `prod`: they map to `debug`, `info` and `warn` and log a warning.
+- The `env.DevLogLevel`, `env.TestLogLevel` and `env.ProdLogLevel` consts.
+
 ## v0.17.0
 
 ### Added
