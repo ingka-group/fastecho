@@ -458,6 +458,50 @@ func TestRunWorkerRestartsAfterCleanReturn(t *testing.T) {
 	})
 }
 
+func TestWorkerTracer_StacktraceSuppression(t *testing.T) {
+	tests := []struct {
+		name          string
+		sampler       sdktrace.Sampler
+		tracesEnabled bool
+		wantInSpan    bool
+	}{
+		{"sampled span with traces enabled drops stacktrace", sdktrace.AlwaysSample(), true, false},
+		{"unsampled span with traces enabled keeps stacktrace", sdktrace.NeverSample(), true, true},
+		{"sampled span with traces disabled keeps stacktrace", sdktrace.AlwaysSample(), false, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			core, logs := observer.New(zapcore.DebugLevel)
+			tp := sdktrace.NewTracerProvider(sdktrace.WithSampler(tt.sampler))
+			t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
+
+			s := &server{
+				Logger:         zap.New(core, zap.AddStacktrace(zapcore.ErrorLevel)),
+				Providers:      &telemetry.Providers{TracerProvider: tp},
+				workerFailures: noopWorkerFailures(),
+				tracesEnabled:  tt.tracesEnabled,
+			}
+
+			s.runWorkerOnce(t.Context(), "test-worker", func(ctx context.Context) error {
+				fctx.Logger(ctx).Error("outside span")
+				spanCtx, span := telemetry.StartSpan(ctx)
+				fctx.Logger(spanCtx).Error("inside span")
+				span.End()
+				return nil
+			})
+
+			require.Equal(t, 2, logs.Len())
+			assert.NotEmpty(t, logs.All()[0].Stack, "error outside span always keeps stacktrace")
+			if tt.wantInSpan {
+				assert.NotEmpty(t, logs.All()[1].Stack)
+			} else {
+				assert.Empty(t, logs.All()[1].Stack)
+			}
+		})
+	}
+}
+
 func TestRunWorkerStopsOnContextCancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, logs := newObserverServer()

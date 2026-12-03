@@ -89,7 +89,8 @@ type server struct {
 	// envs is the resolved env map: the framework declarations merged with the
 	// caller's ExtraEnvs overrides. Internal reads go through it, never through
 	// the package-level declaration table (an override replaces the *Var there).
-	envs env.Map
+	envs          env.Map
+	tracesEnabled bool
 
 	workerInitialRestartDelay  time.Duration
 	workerMaxRestartDelay      time.Duration
@@ -234,16 +235,16 @@ func (s *server) setupLogger(cfg *Config) error {
 	// Normalized read (warn + info fallback on unknown values) — the same value
 	// echozap builds the logger from, so the banner cannot disagree with it.
 	logLevel := env.GetLogLevel()
-	tracing := telemetry.TracesEnabled(cfg.Opts.Tracing.Skip)
-	logger, err := echozap.NewWithOptions(echozap.Options{Tracing: tracing})
+	s.tracesEnabled = telemetry.TracesEnabled(cfg.Opts.Tracing.Skip)
+	logger, err := echozap.New()
 	if err != nil {
 		return err
 	}
 	s.Logger = logger
 
 	stackTraces := "on error"
-	if tracing {
-		stackTraces = "off (tracing on)"
+	if s.tracesEnabled {
+		stackTraces = "on error (off on sampled spans)"
 	}
 	banner.Section("Log configuration",
 		"LOG_LEVEL (env)", logLevel,
@@ -371,7 +372,9 @@ func (s *server) middlewares(cfg *Config) {
 	// 4. fctx: enriches the request logger + sets fastecho.request_id on the span.
 	// Providers is always non-nil; a noop tracer when tracing is skipped.
 	tracer := s.Providers.TracerProvider.Tracer(telemetry.ScopeName)
-	s.Echo.Use(fctx.Middleware(s.Logger, tracer))
+	s.Echo.Use(fctx.MiddlewareWithConfig(s.Logger, tracer, fctx.MiddlewareConfig{
+		SuppressStacktraceOnSampledSpan: s.tracesEnabled,
+	}))
 
 	// 5. Gzip.
 	s.Echo.Use(middleware.GzipWithConfig(middleware.GzipConfig{

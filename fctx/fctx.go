@@ -34,10 +34,17 @@ func From(ec echo.Context) context.Context {
 // Logger returns the request-scoped *zap.Logger from ctx.
 // Returns a no-op logger if none was registered.
 func Logger(ctx context.Context) *zap.Logger {
-	if l, ok := ctx.Value(loggerKey{}).(*zap.Logger); ok && l != nil {
+	if l, ok := LoggerFrom(ctx); ok {
 		return l
 	}
 	return zap.NewNop()
+}
+
+// LoggerFrom returns the logger stored in ctx and whether one was set, for
+// callers that want their own fallback instead of Logger's no-op.
+func LoggerFrom(ctx context.Context) (*zap.Logger, bool) {
+	l, ok := ctx.Value(loggerKey{}).(*zap.Logger)
+	return l, ok && l != nil
 }
 
 // MustLogger returns the request-scoped *zap.Logger from ctx.
