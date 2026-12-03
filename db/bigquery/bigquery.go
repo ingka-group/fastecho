@@ -18,6 +18,8 @@ package bigquery
 import (
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	"gorm.io/driver/bigquery"
@@ -32,24 +34,29 @@ const DefaultSlowThreshold = 2 * time.Second
 
 // New opens a gorm database on BigQuery project projectID. dataset may be
 // empty; queries then name tables as dataset.table.
-func New(projectID, dataset string, cfg *gorm.Config, opts ...db.Option) (*gorm.DB, error) {
+func New(projectID, dataset string, opts ...db.Option) (*gorm.DB, error) {
 	d, err := dsn(projectID, dataset)
 	if err != nil {
 		return nil, err
 	}
 
-	// gorm.io/driver/bigquery's Ping calls Dataset(dataset).Metadata, which
-	// fails when dataset is empty.
-	if dataset == "" {
-		c := gorm.Config{}
-		if cfg != nil {
-			c = *cfg
-		}
-		c.DisableAutomaticPing = true
-		cfg = &c
+	return Open(d, opts...)
+}
+
+// Open opens a gorm database on BigQuery using a full DSN (for example, to set
+// a location or emulator endpoint).
+func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
+	projectID, dataset, err := parseDSN(rawDSN)
+	if err != nil {
+		return nil, err
 	}
 
-	gdb, err := db.Open(bigquery.Open(d), cfg, DefaultSlowThreshold, opts...)
+	dialector := bigquery.Open(rawDSN)
+	if dataset == "" {
+		dialector = noPingDialector{dialector}
+	}
+
+	gdb, err := db.Open(dialector, DefaultSlowThreshold, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -67,9 +74,45 @@ func New(projectID, dataset string, cfg *gorm.Config, opts ...db.Option) (*gorm.
 	return gdb, nil
 }
 
+// noPingDialector disables gorm's automatic Ping on Initialize because
+// gorm.io/driver/bigquery's Ping calls Dataset(dataset).Metadata, which fails
+// when dataset is empty.
+type noPingDialector struct {
+	gorm.Dialector
+}
+
+func (d noPingDialector) Initialize(gdb *gorm.DB) error {
+	gdb.Config.DisableAutomaticPing = true
+	return d.Dialector.Initialize(gdb)
+}
+
 func dsn(projectID, dataset string) (string, error) {
 	if projectID == "" {
 		return "", errors.New("bigquery: project id is empty")
 	}
 	return fmt.Sprintf("bigquery://%s/%s", projectID, dataset), nil
+}
+
+func parseDSN(raw string) (projectID, dataset string, err error) {
+	if raw == "" {
+		return "", "", errors.New("bigquery: dsn is empty")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", "", fmt.Errorf("bigquery: invalid dsn: %w", err)
+	}
+	if u.Scheme != "bigquery" {
+		return "", "", fmt.Errorf("bigquery: invalid dsn scheme %q, expected \"bigquery\"", u.Scheme)
+	}
+	if u.Hostname() == "" {
+		return "", "", errors.New("bigquery: project id is empty")
+	}
+	if u.Path == "" {
+		return "", "", errors.New("bigquery: dsn path is empty")
+	}
+	fields := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	if len(fields) > 2 {
+		return "", "", errors.New("bigquery: invalid dsn path")
+	}
+	return u.Hostname(), fields[len(fields)-1], nil
 }

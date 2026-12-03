@@ -13,8 +13,8 @@ if err != nil {
 }
 
 // set up a DB and pass it to handler as you like
-// optionally you can provide a gorm config to customize your gorm instance
-db, err := postgres.New(nil)
+// optionally you can pass db.Option values (e.g. db.WithGormConfig, db.WithSlowThreshold)
+db, err := postgres.New()
 if err != nil {
     log.Fatalf("failed to connect to the database: %s", err)
 }
@@ -306,21 +306,25 @@ import (
     "github.com/ingka-group/fastecho/db/postgres"
 )
 
-pg, err := postgres.New(nil)                                   // DB_* env vars
-bq, err := bigquery.New("my-project", "my_dataset", nil)       // dataset may be empty
-pg, err = postgres.New(nil, db.WithSlowThreshold(time.Second))  // with options
+pg, err := postgres.New()                                    // DB_* env vars + pool + goose migrations
+pg, err = postgres.Open(dsn)                                 // explicit DSN (no DB_* env vars or migrations)
+bq, err := bigquery.New("my-project", "my_dataset")          // dataset may be empty
+bq, err = bigquery.Open("bigquery://my-project/EU/my_dataset")
+pg, err = postgres.New(db.WithSlowThreshold(time.Second))    // with options
 ```
 
-- `postgres.New(cfg, opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`, `DB_QUERY_EXEC_MODE`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
-- `bigquery.New(projectID, dataset, cfg, opts...)` needs a project id. With an empty dataset, name tables as `dataset.table`.
-- `cfg` may be `nil`. When `cfg.Logger` is set, fastecho keeps your logger.
+- `postgres.New(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`, `DB_QUERY_EXEC_MODE`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
+- `postgres.Open(dsn, opts...)` opens any Postgres DSN without reading `DB_*` env vars or running migrations. Use `postgres.DefaultDSN()` if you want to start from the `DB_*` DSN and append extra parameters.
+- `bigquery.New(projectID, dataset, opts...)` needs a project id. With an empty dataset, name tables as `dataset.table`.
+- `bigquery.Open(dsn, opts...)` opens any BigQuery DSN (for example, to pass a location or emulator endpoint).
 
 Options:
 
-| Option                     | Effect                                                         |
-|----------------------------|----------------------------------------------------------------|
-| `db.WithSlowThreshold(d)`  | Log queries slower than `d` as `slow query`. `0` turns it off. |
-| `db.WithLogger(z)`         | Log through your `*zap.Logger` instead of a new `echozap` one. |
+| Option                     | Effect                                                                      |
+|----------------------------|-----------------------------------------------------------------------------|
+| `db.WithSlowThreshold(d)`  | Log queries slower than `d` as `slow query`. `0` turns it off.              |
+| `db.WithLogger(z)`         | Log through your `*zap.Logger` instead of a new `echozap` one.              |
+| `db.WithGormConfig(cfg)`   | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
 
 Default slow thresholds: Postgres `200ms`, BigQuery `2s`.
 

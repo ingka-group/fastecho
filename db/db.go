@@ -26,6 +26,7 @@ import (
 type options struct {
 	slowThreshold time.Duration
 	logger        *zap.Logger
+	gormConfig    *gorm.Config
 }
 
 // Option changes how Open sets up the database.
@@ -41,10 +42,17 @@ func WithLogger(z *zap.Logger) Option {
 	return func(o *options) { o.logger = z }
 }
 
-// Open opens a gorm database. When cfg has no logger, it sets a JSON logger
-// on zap with defaultSlowThreshold, unless WithSlowThreshold overrides it.
+// WithGormConfig passes a custom gorm.Config to gorm.Open. The caller's config
+// is not mutated; when cfg.Logger is nil, fastecho sets its JSON zap logger.
+func WithGormConfig(cfg *gorm.Config) Option {
+	return func(o *options) { o.gormConfig = cfg }
+}
+
+// Open opens a gorm database. When no custom gorm logger is provided via
+// WithGormConfig, it sets a JSON logger on zap with defaultSlowThreshold,
+// unless WithSlowThreshold overrides it.
 // Driver packages such as db/postgres and db/bigquery call Open.
-func Open(dialector gorm.Dialector, cfg *gorm.Config, defaultSlowThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
+func Open(dialector gorm.Dialector, defaultSlowThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
 	o := options{slowThreshold: defaultSlowThreshold}
 	for _, opt := range opts {
 		if opt != nil {
@@ -53,8 +61,8 @@ func Open(dialector gorm.Dialector, cfg *gorm.Config, defaultSlowThreshold time.
 	}
 
 	c := gorm.Config{}
-	if cfg != nil {
-		c = *cfg
+	if o.gormConfig != nil {
+		c = *o.gormConfig
 	}
 
 	if c.Logger == nil {

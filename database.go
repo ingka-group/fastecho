@@ -17,6 +17,7 @@ package fastecho
 import (
 	"gorm.io/gorm"
 
+	"github.com/ingka-group/fastecho/db"
 	"github.com/ingka-group/fastecho/db/postgres"
 )
 
@@ -26,5 +27,5 @@ import (
 //
 // Deprecated: use postgres.New.
 func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
-	return postgres.New(cfg)
+	return postgres.New(db.WithGormConfig(cfg))
 }

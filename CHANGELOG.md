@@ -9,15 +9,16 @@ minor releases may include breaking changes.
 
 ### Added
 
-- `db` package: `db.Open` with the options `db.WithSlowThreshold` and
-  `db.WithLogger`, and `db.NewLogger`, a gorm logger that writes JSON through
-  zap with `trace_id`, `span_id`, `request_id`, `caller`, `elapsed_ms`, `rows`
-  and `sql` (cut to 2048 bytes). Slow queries log as `warn`, failed queries as
-  `error`, and with `debug` every query logs.
-- `db/postgres`: `postgres.New(cfg, opts...)`, configured by the same `DB_*`
-  env vars as `NewDB`. Default slow threshold `200ms`.
-- `db/bigquery`: `bigquery.New(projectID, dataset, cfg, opts...)`. Default slow
-  threshold `2s`.
+- `db` package: `db.Open` with the options `db.WithSlowThreshold`,
+  `db.WithLogger`, and `db.WithGormConfig`, and `db.NewLogger`, a gorm logger
+  that writes JSON through zap with `trace_id`, `span_id`, `request_id`,
+  `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes). Slow queries
+  log as `warn`, failed queries as `error`, and with `debug` every query logs.
+- `db/postgres`: `postgres.New(opts...)` (configured by the same `DB_*` env
+  vars as `NewDB`), `postgres.Open(dsn, opts...)`, and `postgres.DefaultDSN()`.
+  Default slow threshold `200ms`.
+- `db/bigquery`: `bigquery.New(projectID, dataset, opts...)` and
+  `bigquery.Open(dsn, opts...)`. Default slow threshold `2s`.
 
 ### Changed
 

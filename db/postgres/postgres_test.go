@@ -20,6 +20,11 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"gorm.io/gorm"
+
+	"github.com/ingka-group/fastecho/db"
 )
 
 func TestBuildDSN(t *testing.T) {
@@ -29,4 +34,36 @@ func TestBuildDSN(t *testing.T) {
 	c.QueryExecMode = "cache_describe"
 	got = c.buildDSN()
 	assert.True(t, strings.HasSuffix(got, " default_query_exec_mode=cache_describe"))
+}
+
+func TestOpen_EmptyDSNReturnsError(t *testing.T) {
+	_, err := Open("", db.WithLogger(zap.NewNop()))
+	assert.Error(t, err)
+}
+
+func TestDefaultDSN(t *testing.T) {
+	t.Setenv(dbHostname, "db.internal")
+	t.Setenv(dbPort, "5433")
+	t.Setenv(dbName, "orders")
+	t.Setenv(dbUsername, "svc")
+	t.Setenv(dbPassword, "secret")
+	t.Setenv(dbSSLMode, "disable")
+	t.Setenv(dbQueryExecMode, "cache_describe")
+
+	got, err := DefaultDSN()
+	require.NoError(t, err)
+	assert.Equal(t, "host=db.internal user=svc password=secret dbname=orders port=5433 sslmode=disable TimeZone=UTC default_query_exec_mode=cache_describe", got)
+}
+
+func TestOpen_DoesNotRequireDBEnvVars(t *testing.T) {
+	gdb, err := Open(
+		"host=localhost user=u password=p dbname=n port=5432 sslmode=disable",
+		db.WithGormConfig(&gorm.Config{DisableAutomaticPing: true}),
+		db.WithLogger(zap.NewNop()),
+		db.WithSlowThreshold(time.Second),
+	)
+	require.NoError(t, err)
+	got, ok := db.SlowThreshold(gdb)
+	assert.True(t, ok)
+	assert.Equal(t, time.Second, got)
 }

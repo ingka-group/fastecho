@@ -29,29 +29,35 @@ import (
 	"gorm.io/gorm/utils/tests"
 )
 
-func TestOpen_NilConfigUsesFastechoLogger(t *testing.T) {
-	gdb, err := Open(tests.DummyDialector{}, nil, time.Second, WithLogger(zap.NewNop()))
+func TestOpen_UsesFastechoLoggerByDefault(t *testing.T) {
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	assert.IsType(t, &gormLogger{}, gdb.Config.Logger)
 }
 
 func TestOpen_KeepsCallerLogger(t *testing.T) {
 	own := logger.Discard
-	gdb, err := Open(tests.DummyDialector{}, &gorm.Config{Logger: own, DisableAutomaticPing: true}, time.Second)
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: own, DisableAutomaticPing: true}))
 	require.NoError(t, err)
 	assert.Equal(t, own, gdb.Config.Logger)
 }
 
 func TestOpen_DoesNotMutateCallerConfig(t *testing.T) {
 	cfg := &gorm.Config{DisableAutomaticPing: true}
-	_, err := Open(tests.DummyDialector{}, cfg, time.Second, WithLogger(zap.NewNop()))
+	_, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(cfg), WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	assert.Nil(t, cfg.Logger)
 }
 
+func TestOpen_WithNilGormConfigIsNoOp(t *testing.T) {
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(nil), WithLogger(zap.NewNop()))
+	require.NoError(t, err)
+	assert.IsType(t, &gormLogger{}, gdb.Config.Logger)
+}
+
 func TestOpen_SlowThresholdOption(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
-	gdb, err := Open(tests.DummyDialector{}, nil, time.Hour, WithLogger(zap.New(core)), WithSlowThreshold(time.Nanosecond))
+	gdb, err := Open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithSlowThreshold(time.Nanosecond))
 	require.NoError(t, err)
 	gdb.Config.Logger.Trace(context.Background(), time.Now().Add(-time.Millisecond), func() (string, int64) { return "SELECT 1", 0 }, nil)
 	assert.Equal(t, 1, logs.FilterMessage("slow query").Len())
@@ -62,14 +68,14 @@ func TestOpen_SlowThresholdOption(t *testing.T) {
 }
 
 func TestSlowThreshold_CallerLogger(t *testing.T) {
-	gdb, err := Open(tests.DummyDialector{}, &gorm.Config{Logger: logger.Discard, DisableAutomaticPing: true}, time.Second)
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: logger.Discard, DisableAutomaticPing: true}))
 	require.NoError(t, err)
 	_, ok := SlowThreshold(gdb)
 	assert.False(t, ok)
 }
 
 func TestOpen_IgnoresNilOption(t *testing.T) {
-	_, err := Open(tests.DummyDialector{}, nil, time.Second, nil, WithLogger(zap.NewNop()))
+	_, err := Open(tests.DummyDialector{}, time.Second, nil, WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 }
 

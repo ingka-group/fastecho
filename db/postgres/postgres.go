@@ -84,37 +84,38 @@ var (
 	}
 )
 
+// DefaultDSN builds the Postgres DSN from the DB_* environment variables.
+// Callers can append extra libpq/pgx parameters and pass the result to Open.
+func DefaultDSN() (string, error) {
+	dbConf, err := loadConfig()
+	if err != nil {
+		return "", err
+	}
+	return dbConf.buildDSN(), nil
+}
+
+// Open opens a gorm database on Postgres using dsn, with fastecho's JSON
+// logger and default slow-query threshold. It does not read DB_* env vars or
+// run migrations.
+func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
+	if dsn == "" {
+		return nil, errors.New("postgres: dsn is empty")
+	}
+	return db.Open(postgres.Open(dsn), DefaultSlowThreshold, opts...)
+}
+
 // New opens a gorm database on Postgres, configured through the DB_*
 // environment variables. It also runs any goose migrations found under
 // db/migrations before returning.
-func New(cfg *gorm.Config, opts ...db.Option) (*gorm.DB, error) {
+func New(opts ...db.Option) (*gorm.DB, error) {
 	fmt.Println("\n⚡ fastecho: initializing database")
 
-	err := dbEnvs.SetEnv()
+	dbConf, err := loadConfig()
 	if err != nil {
 		return nil, err
 	}
 
-	lifetime, err := time.ParseDuration(dbEnvs[dbMaxConnLifeTime].Value)
-	if err != nil {
-		lifetime = time.Hour
-	}
-
-	dbConf := &dbConfig{
-		Hostname:        dbEnvs[dbHostname].Value,
-		Port:            dbEnvs[dbPort].IntValue,
-		Name:            dbEnvs[dbName].Value,
-		Username:        dbEnvs[dbUsername].Value,
-		Password:        dbEnvs[dbPassword].Value,
-		SSLMode:         dbEnvs[dbSSLMode].Value,
-		TimeZone:        time.UTC,
-		MaxIdleConn:     dbEnvs[dbMaxIdleConn].IntValue,
-		MaxOpenedConn:   dbEnvs[dbMaxOpenConn].IntValue,
-		ConnMaxLifetime: lifetime,
-		QueryExecMode:   dbEnvs[dbQueryExecMode].Value,
-	}
-
-	gdb, err := dbConf.setup(cfg, opts...)
+	gdb, err := dbConf.setup(opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +148,31 @@ func New(cfg *gorm.Config, opts ...db.Option) (*gorm.DB, error) {
 	return gdb, nil
 }
 
+func loadConfig() (*dbConfig, error) {
+	if err := dbEnvs.SetEnv(); err != nil {
+		return nil, err
+	}
+
+	lifetime, err := time.ParseDuration(dbEnvs[dbMaxConnLifeTime].Value)
+	if err != nil {
+		lifetime = time.Hour
+	}
+
+	return &dbConfig{
+		Hostname:        dbEnvs[dbHostname].Value,
+		Port:            dbEnvs[dbPort].IntValue,
+		Name:            dbEnvs[dbName].Value,
+		Username:        dbEnvs[dbUsername].Value,
+		Password:        dbEnvs[dbPassword].Value,
+		SSLMode:         dbEnvs[dbSSLMode].Value,
+		TimeZone:        time.UTC,
+		MaxIdleConn:     dbEnvs[dbMaxIdleConn].IntValue,
+		MaxOpenedConn:   dbEnvs[dbMaxOpenConn].IntValue,
+		ConnMaxLifetime: lifetime,
+		QueryExecMode:   dbEnvs[dbQueryExecMode].Value,
+	}, nil
+}
+
 // dbConfig contains the database configuration.
 type dbConfig struct {
 	Hostname        string
@@ -163,8 +189,8 @@ type dbConfig struct {
 }
 
 // setup creates a new database based on the configuration given.
-func (c *dbConfig) setup(cfg *gorm.Config, opts ...db.Option) (*gorm.DB, error) {
-	gdb, err := db.Open(postgres.Open(c.buildDSN()), cfg, DefaultSlowThreshold, opts...)
+func (c *dbConfig) setup(opts ...db.Option) (*gorm.DB, error) {
+	gdb, err := Open(c.buildDSN(), opts...)
 	if err != nil {
 		return nil, err
 	}
