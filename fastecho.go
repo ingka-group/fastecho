@@ -80,12 +80,11 @@ var (
 
 // server is a wrapper around Echo.
 type server struct {
-	Echo          *echo.Echo
-	Router        *router.Router
-	Logger        *zap.Logger
-	startupLogger *zap.Logger
-	Providers     *telemetry.Providers
-	Workers       map[string]Worker
+	Echo      *echo.Echo
+	Router    *router.Router
+	Logger    *zap.Logger
+	Providers *telemetry.Providers
+	Workers   map[string]Worker
 
 	// envs is the resolved env map: the framework declarations merged with the
 	// caller's ExtraEnvs overrides. Internal reads go through it, never through
@@ -122,8 +121,7 @@ func Run(cfg *Config) error {
 		return err
 	}
 
-	s.startupLogger.Info("startup",
-		zap.String("section", "Routes configuration"),
+	startuplog.Section("Routes configuration",
 		zap.Strings("routes", s.Router.SortedRoutes(s.Echo)),
 	)
 
@@ -186,18 +184,13 @@ func newServer(cfg *Config) (*server, error) {
 	return s, nil
 }
 
-// setup wires the server in dependency order: startup logger, env, logger, telemetry, middlewares, and routes.
+// setup wires the server in dependency order: env, logger, telemetry, middlewares, and routes.
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
 	s.Echo.HidePort = true
 
-	startupLogger, err := startuplog.New()
-	if err != nil {
-		return err
-	}
-	s.startupLogger = startupLogger
-	s.startupLogger.Info("startup", zap.String("fastecho_version", version.Get()))
+	startuplog.Info("startup", zap.String("fastecho_version", version.Get()))
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -250,8 +243,7 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	s.startupLogger.Info("startup",
-		zap.String("section", "Log configuration"),
+	startuplog.Section("Log configuration",
 		zap.String("log_level_env", logLevel),
 		zap.String("echozap_level", s.Logger.Level().String()),
 	)
@@ -287,7 +279,6 @@ func (s *server) setupTelemetry(cfg *Config) error {
 
 func (s *server) logTelemetryConfig(info telemetry.Info) {
 	fields := []zap.Field{
-		zap.String("section", "Telemetry configuration"),
 		zap.String("service_name", info.ServiceName),
 		zap.Bool("traces_enabled", info.TracesEnabled),
 	}
@@ -311,7 +302,7 @@ func (s *server) logTelemetryConfig(info telemetry.Info) {
 			zap.String("metrics_otlp_endpoint", info.MetricsOTLPEndpoint),
 		)
 	}
-	s.startupLogger.Info("startup", fields...)
+	startuplog.Section("Telemetry configuration", fields...)
 }
 
 // setupRouter builds the router and validator, then registers caller and plugin

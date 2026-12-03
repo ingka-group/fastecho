@@ -18,13 +18,15 @@
 package startuplog
 
 import (
+	"sync"
+
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
 
-// New returns a JSON logger at InfoLevel that writes to stdout without caller
-// or stacktrace fields.
-func New() (*zap.Logger, error) {
+var logger = sync.OnceValue(newLogger)
+
+func newLogger() *zap.Logger {
 	cfg := zap.NewProductionConfig()
 	cfg.Level = zap.NewAtomicLevelAt(zapcore.InfoLevel)
 	cfg.DisableCaller = true
@@ -32,18 +34,22 @@ func New() (*zap.Logger, error) {
 	cfg.EncoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
 	cfg.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
 	cfg.OutputPaths = []string{"stdout"}
-	return cfg.Build()
+	l, err := cfg.Build()
+	if err != nil {
+		return zap.NewNop()
+	}
+	return l
+}
+
+// Info logs a startup event at info level.
+func Info(msg string, fields ...zap.Field) {
+	logger().Info(msg, fields...)
 }
 
 // Section logs one startup configuration line for section with fields.
 func Section(section string, fields ...zap.Field) {
-	logger, err := New()
-	if err != nil {
-		return
-	}
-	defer func() { _ = logger.Sync() }()
 	all := make([]zap.Field, 0, 1+len(fields))
 	all = append(all, zap.String("section", section))
 	all = append(all, fields...)
-	logger.Info("startup", all...)
+	Info("startup", all...)
 }

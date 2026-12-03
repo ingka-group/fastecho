@@ -18,16 +18,14 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zapcore"
 
 	"github.com/ingka-group/fastecho/env"
 )
 
-func TestNew_AlwaysInfoLevel(t *testing.T) {
+func TestNewLogger_AlwaysInfoLevel(t *testing.T) {
 	t.Setenv(env.LogLevel, env.ProdLogLevel)
-	logger, err := New()
-	require.NoError(t, err)
-	assert.True(t, logger.Core().Enabled(zapcore.InfoLevel))
-	assert.False(t, logger.Core().Enabled(zapcore.DebugLevel))
+	l := newLogger()
+	assert.True(t, l.Core().Enabled(zapcore.InfoLevel))
+	assert.False(t, l.Core().Enabled(zapcore.DebugLevel))
 }

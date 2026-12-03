@@ -365,7 +365,7 @@ func TestSetupTelemetry_CreatesWorkerFailureCounter(t *testing.T) {
 	t.Setenv("OTEL_TRACES_EXPORTER", "none")
 	t.Setenv("OTEL_METRICS_EXPORTER", "none")
 
-	s := &server{Echo: echo.New(), Logger: zap.NewNop(), startupLogger: zap.NewNop()}
+	s := &server{Echo: echo.New(), Logger: zap.NewNop()}
 	require.NoError(t, s.setupTelemetry(&Config{}))
 	t.Cleanup(func() { _ = s.Providers.Shutdown(gocontext.Background()) })
 
