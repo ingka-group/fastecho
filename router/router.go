@@ -24,10 +24,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	swguicdn "github.com/swaggest/swgui/v5cdn"
-	"go.uber.org/zap"
 	"gorm.io/gorm"
 
-	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/errs"
 	"github.com/ingka-group/fastecho/health"
 )
@@ -35,7 +33,6 @@ import (
 // Router contains all the available routes of the service.
 type Router struct {
 	Routes []Route
-	logger *zap.Logger
 }
 
 // Config contains the configuration for the router.
@@ -48,7 +45,6 @@ type Config struct {
 	SwaggerTitle     string
 	SwaggerPath      string
 	MetricsGatherer  prometheus.Gatherer // served at /metrics (merged OTel + default registry); nil when metrics aren't scraped
-	Logger           *zap.Logger
 }
 
 // Route contains the details of a route.
@@ -63,7 +59,6 @@ type Route struct {
 func NewRouter(cfg Config) (*Router, error) {
 	r := &Router{
 		Routes: make([]Route, 0),
-		logger: cfg.Logger,
 	}
 
 	if !cfg.SkipHealthChecks {
@@ -171,9 +166,9 @@ func (r *Router) Setup() error {
 	return nil
 }
 
-// PrintRoutes prints all the available routes registered in the Echo framework,
-// sorted by path then method so the boot output is stable across restarts.
-func (r *Router) PrintRoutes(e *echo.Echo) {
+// SortedRoutes returns all routes registered in Echo formatted as "METHOD /path",
+// sorted by path then method so startup output is stable across restarts.
+func (r *Router) SortedRoutes(e *echo.Echo) []string {
 	routes := e.Routes()
 	slices.SortFunc(routes, func(a, b *echo.Route) int {
 		if a.Path != b.Path {
@@ -186,20 +181,7 @@ func (r *Router) PrintRoutes(e *echo.Echo) {
 	for i, route := range routes {
 		items[i] = fmt.Sprintf("%s %s", route.Method, route.Path)
 	}
-
-	log := r.logger
-	if log == nil {
-		var err error
-		log, err = echozap.NewStartup()
-		if err != nil {
-			return
-		}
-		defer func() { _ = log.Sync() }()
-	}
-	log.Info("startup",
-		zap.String("section", "Routes configuration"),
-		zap.Strings("routes", items),
-	)
+	return items
 }
 
 // serveSwaggerUI serves the swagger UI.

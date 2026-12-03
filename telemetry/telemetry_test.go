@@ -29,8 +29,6 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.uber.org/goleak"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/ingka-group/fastecho/telemetry"
 )
@@ -94,19 +92,17 @@ func TestInit_ResourceHasServiceName(t *testing.T) {
 	require.NotNil(t, p.TracerProvider)
 }
 
-// PrintConfiguration must log the resolved config to the configured logger.
-func TestPrintConfiguration_PrintsResolvedConfig(t *testing.T) {
-	obs, logs := observer.New(zap.InfoLevel)
-	p := initForTest(t, telemetry.Config{Logger: zap.New(obs)})
+// Info must return the resolved telemetry config.
+func TestInfo_ReturnsResolvedConfig(t *testing.T) {
+	p := initForTest(t, telemetry.Config{})
 
-	p.PrintConfiguration()
+	info := p.Info()
 
-	require.Equal(t, 1, logs.Len())
-	entry := logs.All()[0]
-	assert.Equal(t, "startup", entry.Message)
-	ctx := entry.ContextMap()
-	assert.Equal(t, "Telemetry configuration", ctx["section"])
-	assert.Equal(t, "unit-svc", ctx["service_name"])
+	assert.Equal(t, "unit-svc", info.ServiceName)
+	assert.True(t, info.TracesEnabled)
+	assert.Equal(t, "none", info.TracesExporter)
+	assert.True(t, info.MetricsEnabled)
+	assert.Equal(t, "pull (/metrics)", info.MetricsDelivery)
 }
 
 // Missing service name warns but doesn't fail Init.
@@ -292,9 +288,9 @@ func TestInit_ErrorPathShutsDownStartedProviders(t *testing.T) {
 }
 
 // A hand-constructed Providers (public fields invite it) must not panic.
-func TestPrintConfiguration_ZeroValueDoesNotPanic(t *testing.T) {
+func TestInfo_ZeroValueDoesNotPanic(t *testing.T) {
 	assert.NotPanics(t, func() {
-		(&telemetry.Providers{}).PrintConfiguration()
+		(&telemetry.Providers{}).Info()
 	})
 }
 

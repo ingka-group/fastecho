@@ -19,24 +19,13 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
 
-func TestPrintRoutes_LogsSortedRoutes(t *testing.T) {
-	obs, logs := observer.New(zap.InfoLevel)
+func TestSortedRoutes(t *testing.T) {
 	e := echo.New()
 	e.POST("/b", nil)
 	e.GET("/a", nil)
 
-	r := &Router{logger: zap.New(obs)}
-	r.PrintRoutes(e)
-
-	require.Equal(t, 1, logs.Len())
-	entry := logs.All()[0]
-	assert.Equal(t, "startup", entry.Message)
-	ctx := entry.ContextMap()
-	assert.Equal(t, "Routes configuration", ctx["section"])
-	assert.Equal(t, []any{"GET /a", "POST /b"}, ctx["routes"])
+	got := (&Router{}).SortedRoutes(e)
+	assert.Equal(t, []string{"GET /a", "POST /b"}, got)
 }

@@ -121,7 +121,10 @@ func Run(cfg *Config) error {
 		return err
 	}
 
-	s.Router.PrintRoutes(s.Echo)
+	s.logStartup(
+		zap.String("section", "Routes configuration"),
+		zap.Strings("routes", s.Router.SortedRoutes(s.Echo)),
+	)
 
 	return s.run(s.envs[hostname].Value, s.envs[port].Value)
 }
@@ -193,7 +196,7 @@ func (s *server) setup(cfg *Config) (err error) {
 		return err
 	}
 	s.startupLogger = startupLogger
-	s.startupLogger.Info("startup", zap.String("fastecho_version", version.Get()))
+	s.logStartup(zap.String("fastecho_version", version.Get()))
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -246,7 +249,7 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	s.startupLogger.Info("startup",
+	s.logStartup(
 		zap.String("section", "Log configuration"),
 		zap.String("log_level_env", logLevel),
 		zap.String("echozap_level", s.Logger.Level().String()),
@@ -255,13 +258,12 @@ func (s *server) setupLogger() error {
 	return nil
 }
 
-// setupTelemetry starts the telemetry providers and prints their resolved
+// setupTelemetry starts the telemetry providers and logs their resolved
 // configuration.
 func (s *server) setupTelemetry(cfg *Config) error {
 	providers, err := telemetry.Init(context.Background(), telemetry.Config{
 		SkipTraces:  cfg.Opts.Tracing.Skip,
 		SkipMetrics: cfg.Opts.Metrics.Skip,
-		Logger:      s.startupLogger,
 	})
 	if err != nil {
 		return err
@@ -277,9 +279,44 @@ func (s *server) setupTelemetry(cfg *Config) error {
 		metric.WithUnit("{failure}"),
 	)
 
-	s.Providers.PrintConfiguration()
+	s.logTelemetryConfig(s.Providers.Info())
 
 	return nil
+}
+
+func (s *server) logTelemetryConfig(info telemetry.Info) {
+	fields := []zap.Field{
+		zap.String("section", "Telemetry configuration"),
+		zap.String("service_name", info.ServiceName),
+		zap.Bool("traces_enabled", info.TracesEnabled),
+	}
+	if info.TracesEnabled {
+		fields = append(fields, zap.String("traces_exporter", info.TracesExporter))
+		if info.TracesOTLPProtocol != "" {
+			fields = append(fields,
+				zap.String("traces_otlp_protocol", info.TracesOTLPProtocol),
+				zap.String("traces_otlp_endpoint", info.TracesOTLPEndpoint),
+			)
+		}
+	}
+	fields = append(fields, zap.Bool("metrics_enabled", info.MetricsEnabled))
+	if info.MetricsEnabled {
+		fields = append(fields, zap.String("metrics_exporter", info.MetricsExporter))
+	}
+	fields = append(fields, zap.String("metrics_delivery", info.MetricsDelivery))
+	if info.MetricsOTLPProtocol != "" {
+		fields = append(fields,
+			zap.String("metrics_otlp_protocol", info.MetricsOTLPProtocol),
+			zap.String("metrics_otlp_endpoint", info.MetricsOTLPEndpoint),
+		)
+	}
+	s.logStartup(fields...)
+}
+
+func (s *server) logStartup(fields ...zap.Field) {
+	if s.startupLogger != nil {
+		s.startupLogger.Info("startup", fields...)
+	}
 }
 
 // setupRouter builds the router and validator, then registers caller and plugin
@@ -295,7 +332,6 @@ func (s *server) setupRouter(cfg *Config) error {
 			SwaggerTitle:     s.envs[swaggerUITitle].Value,
 			SwaggerPath:      s.envs[swaggerJSONPath].Value,
 			MetricsGatherer:  s.Providers.PrometheusGatherer,
-			Logger:           s.startupLogger,
 		},
 	)
 	if err != nil {
