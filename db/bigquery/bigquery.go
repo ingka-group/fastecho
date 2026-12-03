@@ -57,15 +57,16 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	slow := "custom logger"
-	if t, ok := db.SlowQueryThreshold(gdb); ok {
-		slow = t.String()
-	}
-	startuplog.Section("BigQuery configuration",
+	fields := []zap.Field{
 		zap.String("project", projectID),
 		zap.String("dataset", dataset),
-		zap.String("slow_query_threshold", slow),
-	)
+	}
+	if t, ok := db.SlowQueryThreshold(gdb); ok {
+		fields = append(fields, zap.String("slow_query_threshold", t.String()))
+	} else {
+		fields = append(fields, zap.String("gorm_logger", "custom"))
+	}
+	startuplog.Section("BigQuery configuration", fields...)
 
 	return gdb, nil
 }

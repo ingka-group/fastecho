@@ -123,15 +123,15 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	slow := "custom logger"
-	if t, ok := db.SlowQueryThreshold(gdb); ok {
-		slow = t.String()
-	}
-
-	startuplog.Section("Database configuration",
+	fields := []zap.Field{
 		zap.String("log_level_env", env.GetLogLevel()),
-		zap.String("slow_query_threshold", slow),
-	)
+	}
+	if t, ok := db.SlowQueryThreshold(gdb); ok {
+		fields = append(fields, zap.String("slow_query_threshold", t.String()))
+	} else {
+		fields = append(fields, zap.String("gorm_logger", "custom"))
+	}
+	startuplog.Section("Database configuration", fields...)
 
 	sqlDb, err := gdb.DB()
 	if err != nil {
