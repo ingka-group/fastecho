@@ -51,12 +51,7 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	dialector := bigquery.Open(rawDSN)
-	if dataset == "" {
-		dialector = noPingDialector{dialector}
-	}
-
-	gdb, err := db.Open(dialector, DefaultSlowThreshold, opts...)
+	gdb, err := db.Open(bigquery.Open(rawDSN), DefaultSlowThreshold, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -72,18 +67,6 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 	)
 
 	return gdb, nil
-}
-
-// noPingDialector disables gorm's automatic Ping on Initialize because
-// gorm.io/driver/bigquery's Ping calls Dataset(dataset).Metadata, which fails
-// when dataset is empty.
-type noPingDialector struct {
-	gorm.Dialector
-}
-
-func (d noPingDialector) Initialize(gdb *gorm.DB) error {
-	gdb.Config.DisableAutomaticPing = true
-	return d.Dialector.Initialize(gdb)
 }
 
 func dsn(projectID, dataset string) (string, error) {

@@ -38,20 +38,13 @@ func TestDSN(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestNew_EmptyDatasetDisablesAutomaticPing(t *testing.T) {
-	cfg := &gorm.Config{PrepareStmt: true}
-	gdb, err := New("my-project", "", db.WithGormConfig(cfg), db.WithLogger(zap.NewNop()))
-	require.NoError(t, err)
-	assert.True(t, gdb.Config.DisableAutomaticPing)
-	assert.True(t, gdb.Config.PrepareStmt)
-	assert.False(t, cfg.DisableAutomaticPing)
-	assert.Equal(t, "bigquery", gdb.Dialector.Name())
-}
-
 func TestOpen_CustomDSN(t *testing.T) {
-	gdb, err := Open("bigquery://my-project/EU/?endpoint=http://localhost:9050&disable_auth=true", db.WithLogger(zap.NewNop()))
+	gdb, err := Open(
+		"bigquery://my-project/EU/my_dataset?endpoint=http://localhost:9050&disable_auth=true",
+		db.WithGormConfig(&gorm.Config{DisableAutomaticPing: true}),
+		db.WithLogger(zap.NewNop()),
+	)
 	require.NoError(t, err)
-	assert.True(t, gdb.Config.DisableAutomaticPing)
 	assert.Equal(t, "bigquery", gdb.Dialector.Name())
 }
 
