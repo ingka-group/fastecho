@@ -25,10 +25,13 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 
 	"github.com/ingka-group/fastecho/fctx"
 	"github.com/ingka-group/fastecho/telemetry"
 )
+
+var noStacktrace = zap.LevelEnablerFunc(func(zapcore.Level) bool { return false })
 
 // Worker is a long-running background process managed by fastecho's lifecycle.
 // It should block until ctx is canceled, returning ctx.Err() (or nil) on shutdown.
@@ -95,7 +98,8 @@ func (s *server) runWorkerOnce(ctx context.Context, name string, w Worker) {
 			attribute.String("worker", name),
 			attribute.String("fastecho.request_id", fctx.RequestID(ctx)),
 		),
-		base: base,
+		base:               base,
+		suppressStacktrace: s.tracesEnabled,
 	})
 
 	defer func() {
@@ -132,8 +136,9 @@ func (s *server) recordWorkerFailure(ctx context.Context, name, kind string) {
 // The worker body spans each unit of work; this tracer labels those spans.
 type workerTracer struct {
 	trace.Tracer
-	opt  trace.SpanStartOption
-	base *zap.Logger
+	opt                trace.SpanStartOption
+	base               *zap.Logger
+	suppressStacktrace bool
 }
 
 func (t workerTracer) Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
@@ -144,7 +149,11 @@ func (t workerTracer) Start(ctx context.Context, name string, opts ...trace.Span
 	ctx, span := t.Tracer.Start(ctx, name, merged...)
 	// Rebuilt from base (not the stored logger) so nested spans don't stack
 	// duplicate correlation fields.
-	return fctx.WithLogger(ctx, t.base.With(fctx.Fields(ctx)...)), span
+	l := t.base.With(fctx.Fields(ctx)...)
+	if t.suppressStacktrace && span.SpanContext().IsSampled() {
+		l = l.WithOptions(zap.AddStacktrace(noStacktrace))
+	}
+	return fctx.WithLogger(ctx, l), span
 }
 
 // drainWorkers waits for all workers to return, bounded by ctx. If they do not

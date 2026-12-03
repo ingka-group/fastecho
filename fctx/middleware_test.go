@@ -221,3 +221,62 @@ func TestMiddleware_ContextLostWhenReplacedWithBackground(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, gotNop, "values lost, Logger returns nop fallback")
 }
+
+func TestMiddlewareWithConfig_StacktraceSuppression(t *testing.T) {
+	sampled := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID:    trace.TraceID{0x01},
+		SpanID:     trace.SpanID{0x01},
+		TraceFlags: trace.FlagsSampled,
+	})
+	unsampled := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{0x02},
+		SpanID:  trace.SpanID{0x02},
+	})
+
+	tests := []struct {
+		name      string
+		spanCtx   trace.SpanContext
+		suppress  bool
+		wantStack bool
+	}{
+		{"sampled span with suppression drops stacktrace", sampled, true, false},
+		{"unsampled span with suppression keeps stacktrace", unsampled, true, true},
+		{"no span with suppression keeps stacktrace", trace.SpanContext{}, true, true},
+		{"sampled span without suppression keeps stacktrace", sampled, false, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			core, logs := observer.New(zapcore.DebugLevel)
+			base := zap.New(core, zap.AddStacktrace(zapcore.ErrorLevel))
+
+			f := newFixture(t)
+			if tt.spanCtx.IsValid() {
+				ctx := trace.ContextWithSpanContext(f.ec.Request().Context(), tt.spanCtx)
+				f.ec.SetRequest(f.ec.Request().WithContext(ctx))
+			}
+
+			handler := func(ec echo.Context) error {
+				fctx.Logger(fctx.From(ec)).Error("request failed")
+				return nil
+			}
+
+			mw := fctx.MiddlewareWithConfig(base, f.tracer, fctx.MiddlewareConfig{
+				SuppressStacktraceOnSampledSpan: tt.suppress,
+			})
+			require.NoError(t, mw(handler)(f.ec))
+
+			require.Equal(t, 1, logs.Len())
+			if tt.wantStack {
+				assert.NotEmpty(t, logs.All()[0].Stack)
+			} else {
+				assert.Empty(t, logs.All()[0].Stack)
+			}
+
+			// Base logger must retain stack traces regardless of request suppression.
+			base.Error("outside request")
+			require.Equal(t, 2, logs.Len())
+			assert.NotEmpty(t, logs.All()[1].Stack)
+		})
+	}
+}

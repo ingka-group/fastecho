@@ -90,14 +90,24 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			default:
 				lvl, msg = zapcore.DebugLevel, "Success"
 			}
+			reqCtx := req.Context()
+			reqLog, fromCtx := fctx.LoggerFrom(reqCtx)
+			if !fromCtx {
+				reqLog = log
+			}
+
 			// Check before building any field: at prod level every 2xx line is
 			// dropped, and this keeps that hot path allocation-free.
-			ce := log.Check(lvl, msg)
+			ce := reqLog.Check(lvl, msg)
 			if ce == nil {
 				return err
 			}
 
-			fields := append(fctx.Fields(req.Context()),
+			var fields []zap.Field
+			if !fromCtx {
+				fields = fctx.Fields(reqCtx)
+			}
+			fields = append(fields,
 				zap.String("remote_ip", c.RealIP()),
 				zap.Float64("latency_ms", float64(time.Since(start))/float64(time.Millisecond)),
 				zap.String("host", req.Host),
@@ -107,7 +117,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 				zap.Int64("size", res.Size),
 				zap.String("user_agent", req.UserAgent()),
 			)
-			if fctx.RequestID(req.Context()) == "" {
+			if fctx.RequestID(reqCtx) == "" {
 				if reqID := res.Header().Get(echo.HeaderXRequestID); reqID != "" {
 					fields = append(fields, zap.String("request_id", reqID))
 				}
