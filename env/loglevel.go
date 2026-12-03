@@ -47,18 +47,18 @@ var (
 	}
 )
 
-// NewLogLevelVar returns the canonical LOG_LEVEL variable: defaults to debug.
+// NewLogLevelVar returns the canonical LOG_LEVEL variable: defaults to info.
 // Deliberately not constrained via OneOf: an unknown value must not fail
-// startup — consumers normalize it through GetLogLevel (warn + debug fallback),
+// startup — consumers normalize it through GetLogLevel (warn + info fallback),
 // matching pre-OTel releases. Fresh *Var per call so Maps don't alias it.
 func NewLogLevelVar() *Var {
 	return &Var{
-		DefaultValue: DebugLogLevel,
+		DefaultValue: InfoLogLevel,
 	}
 }
 
 // GetLogLevel reads LOG_LEVEL and returns one of debug, info, warn or error.
-// It falls back to debug when unset or unknown, and maps the deprecated
+// It falls back to info when unset or unknown, and maps the deprecated
 // dev, test and prod values. Unknown and deprecated values warn.
 func GetLogLevel() string {
 	raw := os.Getenv(LogLevel)
@@ -71,7 +71,7 @@ func GetLogLevel() string {
 		return mapped
 	}
 	if level != "" {
-		fmt.Printf("no valid %s set (%q), falling back to %s\n", LogLevel, raw, DebugLogLevel)
+		fmt.Printf("no valid %s set (%q), falling back to %s\n", LogLevel, raw, InfoLogLevel)
 	}
-	return DebugLogLevel
+	return InfoLogLevel
 }
