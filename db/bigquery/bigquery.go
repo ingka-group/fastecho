@@ -22,11 +22,12 @@ import (
 	"strings"
 	"time"
 
+	"go.uber.org/zap"
 	"gorm.io/driver/bigquery"
 	"gorm.io/gorm"
 
 	"github.com/ingka-group/fastecho/db"
-	"github.com/ingka-group/fastecho/internal/banner"
+	"github.com/ingka-group/fastecho/echozap"
 )
 
 // DefaultSlowThreshold is the slow-query threshold when no db.WithSlowThreshold is given.
@@ -60,11 +61,15 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 	if t, ok := db.SlowThreshold(gdb); ok {
 		slow = t.String()
 	}
-	banner.Section("BigQuery configuration",
-		"project", projectID,
-		"dataset", dataset,
-		"slow threshold", slow,
-	)
+	if bootLog, logErr := echozap.NewBoot(); logErr == nil {
+		bootLog.Info("startup",
+			zap.String("section", "BigQuery configuration"),
+			zap.String("project", projectID),
+			zap.String("dataset", dataset),
+			zap.String("slow_threshold", slow),
+		)
+		_ = bootLog.Sync()
+	}
 
 	return gdb, nil
 }

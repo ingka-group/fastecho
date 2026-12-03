@@ -26,12 +26,13 @@ import (
 	"time"
 
 	"github.com/pressly/goose/v3"
+	"go.uber.org/zap"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
 	"github.com/ingka-group/fastecho/db"
+	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/env"
-	"github.com/ingka-group/fastecho/internal/banner"
 )
 
 // DefaultSlowThreshold is the slow-query threshold when no db.WithSlowThreshold is given.
@@ -112,8 +113,6 @@ func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
 // environment variables. It also runs any goose migrations found under
 // db/migrations before returning.
 func New(opts ...db.Option) (*gorm.DB, error) {
-	fmt.Println("\n⚡ fastecho: initializing database")
-
 	dbConf, err := loadConfig()
 	if err != nil {
 		return nil, err
@@ -128,17 +127,23 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 	if t, ok := db.SlowThreshold(gdb); ok {
 		slow = t.String()
 	}
-	banner.Section("Database configuration",
-		"LOG_LEVEL (env)", env.GetLogLevel(),
-		"slow threshold", slow,
-	)
+
+	bootLog, _ := echozap.NewBoot()
+	if bootLog != nil {
+		defer func() { _ = bootLog.Sync() }()
+		bootLog.Info("startup",
+			zap.String("section", "Database configuration"),
+			zap.String("log_level_env", env.GetLogLevel()),
+			zap.String("slow_threshold", slow),
+		)
+	}
 
 	sqlDb, err := gdb.DB()
 	if err != nil {
 		return nil, err
 	}
 
-	err = migrateDB(sqlDb)
+	err = migrateDB(sqlDb, bootLog)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +221,7 @@ func (c *dbConfig) buildDSN() string {
 }
 
 // migrateDB migrates the database to the latest version using goose.
-func migrateDB(sqlDB *sql.DB) error {
+func migrateDB(sqlDB *sql.DB, bootLog *zap.Logger) error {
 	provider, err := goose.NewProvider(
 		goose.DialectPostgres,
 		sqlDB,
@@ -240,7 +245,9 @@ func migrateDB(sqlDB *sql.DB) error {
 			return results[i].Error
 		}
 
-		fmt.Printf("  [%d] Migration applied: %s\n", i+1, results[i].Source.Path)
+		if bootLog != nil {
+			bootLog.Info("migration applied", zap.String("path", results[i].Source.Path))
+		}
 	}
 
 	return nil
