@@ -15,6 +15,7 @@
 package telemetry_test
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"os"
@@ -30,6 +31,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.uber.org/goleak"
 
+	"github.com/ingka-group/fastecho/internal/banner"
 	"github.com/ingka-group/fastecho/telemetry"
 )
 
@@ -53,7 +55,6 @@ func capture(t *testing.T, target **os.File, fn func()) string {
 }
 
 func captureStderr(t *testing.T, fn func()) string { return capture(t, &os.Stderr, fn) }
-func captureStdout(t *testing.T, fn func()) string { return capture(t, &os.Stdout, fn) }
 
 // initForTest builds providers for a unit test: the traces exporter kept off the
 // network, the given config, and shutdown registered for cleanup. Tests set any
@@ -93,16 +94,18 @@ func TestInit_ResourceHasServiceName(t *testing.T) {
 	require.NotNil(t, p.TracerProvider)
 }
 
-// PrintConfiguration must actually write the resolved config to stdout.
+// PrintConfiguration must actually write the resolved config to the banner.
 func TestPrintConfiguration_PrintsResolvedConfig(t *testing.T) {
 	t.Setenv("OTEL_SERVICE_NAME", "unit-svc")
 	p := initForTest(t, telemetry.Config{})
 
-	out := captureStdout(t, p.PrintConfiguration)
+	var buf bytes.Buffer
+	banner.SetForTest(t, &buf, true)
+	p.PrintConfiguration()
 
-	assert.Contains(t, out, "Telemetry configuration")
-	assert.Contains(t, out, "Service name")
-	assert.Contains(t, out, "unit-svc")
+	assert.Contains(t, buf.String(), "Telemetry configuration")
+	assert.Contains(t, buf.String(), "Service name")
+	assert.Contains(t, buf.String(), "unit-svc")
 }
 
 // Missing service name warns but doesn't fail Init.

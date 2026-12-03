@@ -16,12 +16,61 @@
 // boot output shares one format and column width.
 package banner
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"golang.org/x/term"
+)
+
+var (
+	out      io.Writer = os.Stdout
+	terminal           = term.IsTerminal(int(os.Stdout.Fd()))
+	now                = time.Now
+
+	nonKeyChars = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+// IsTerminal reports whether stdout is a terminal.
+func IsTerminal() bool {
+	return terminal
+}
+
+// Printf prints to stdout only when stdout is a terminal.
+func Printf(format string, args ...any) {
+	if terminal {
+		fmt.Fprintf(out, format, args...)
+	}
+}
 
 // Section prints a titled key/value block on stdout. kvs alternate key, value.
+// In a terminal it prints aligned text; otherwise it prints one JSON line.
 func Section(title string, kvs ...string) {
-	fmt.Printf("\n%s\n", title)
-	for i := 0; i+1 < len(kvs); i += 2 {
-		fmt.Printf("  %-22s : %s\n", kvs[i], kvs[i+1])
+	if terminal {
+		fmt.Fprintf(out, "\n%s\n", title)
+		for i := 0; i+1 < len(kvs); i += 2 {
+			fmt.Fprintf(out, "  %-22s : %s\n", kvs[i], kvs[i+1])
+		}
+		return
 	}
+
+	line := map[string]string{
+		"level":   "info",
+		"ts":      now().UTC().Format(time.RFC3339),
+		"msg":     "startup",
+		"section": title,
+	}
+	for i := 0; i+1 < len(kvs); i += 2 {
+		key := strings.Trim(nonKeyChars.ReplaceAllString(strings.ToLower(kvs[i]), "_"), "_")
+		if _, taken := line[key]; taken {
+			key = "field_" + key
+		}
+		line[key] = kvs[i+1]
+	}
+	_ = json.NewEncoder(out).Encode(line)
 }
