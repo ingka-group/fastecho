@@ -17,6 +17,7 @@ minor releases may include breaking changes.
 - One JSON log format in every environment. Before, `dev` and `test` used zap's development config, with a stack trace on every `warn`.
 - No `stacktrace` on error lines when traces are exported. Without traces, `error` lines and above keep their stack trace. Recovered panics still log their stack.
 - `caller` is the full file path.
+- zap's production sampling (the first 100 identical messages per second, then every 100th) now applies to every level, not only `prod`.
 - Gorm logs warnings and slow queries at `LOG_LEVEL=warn` (the old `prod`), not only errors.
 - A request whose client disconnected now returns `499` (`StatusClientClosedRequest`) instead of `500`. The access log records it as a `Client error` at warn level and keeps the handler's error. HTTP metrics and spans see `499`, so 5xx alerts no longer fire for it. A proxy timeout also shows as `499`; alert on latency or the proxy's 504s to catch slow endpoints.
 

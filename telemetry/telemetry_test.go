@@ -338,7 +338,7 @@ func TestTracesEnabled(t *testing.T) {
 		{"default exporter", false, "", true},
 		{"otlp", false, "otlp", true},
 		{"none", false, "none", false},
-		{"NONE", false, "NONE", false},
+		{"NONE is not none", false, "NONE", true},
 		{"skipped", true, "otlp", false},
 	}
 	for _, tt := range tests {
