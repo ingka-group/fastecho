@@ -9,7 +9,7 @@ minor releases may include breaking changes.
 
 ### Changed
 
-- Startup output is now emitted as structured JSON lines via zap (`echozap.NewStartup`), always at `info` level so boot configuration and restarts are visible even when `LOG_LEVEL` is `prod`/`warn`/`error`.
+- Startup output is now emitted as structured JSON lines via zap (`echozap.NewBoot`), always at `info` level so boot configuration and restarts are visible even when `LOG_LEVEL` is `prod`/`warn`/`error`.
 - The routes section logs the sorted routes as a JSON array under `routes` on one line instead of one plain-text line per route.
 - Echo's `⇨ http server started on ...` line is hidden, and incidental plain-text boot notices (missing `.env`, "Registering plugin routes") are removed.
 - `telemetry.Providers.PrintConfiguration` is replaced by `Info()`, and `router.Router.PrintRoutes` by `SortedRoutes(e)` so sub-packages return data and `fastecho` owns startup logging.

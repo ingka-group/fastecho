@@ -127,14 +127,14 @@ func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
 	}
 
 	_, gormLevelStr := gormLogLevel(logLevel)
-	if startupLog, logErr := echozap.NewStartup(); logErr == nil {
-		startupLog.Info("startup",
+	if bootLog, logErr := echozap.NewBoot(); logErr == nil {
+		bootLog.Info("startup",
 			zap.String("section", "Database configuration"),
 			zap.String("log_level_env", logLevel),
 			zap.String("gorm_level", gormLevelStr),
 			zap.String("db_query_exec_mode_env", queryExecMode),
 		)
-		_ = startupLog.Sync()
+		_ = bootLog.Sync()
 	}
 
 	sqlDb, err := db.DB()

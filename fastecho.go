@@ -79,12 +79,12 @@ var (
 
 // server is a wrapper around Echo.
 type server struct {
-	Echo          *echo.Echo
-	Router        *router.Router
-	Logger        *zap.Logger
-	startupLogger *zap.Logger
-	Providers     *telemetry.Providers
-	Workers       map[string]Worker
+	Echo       *echo.Echo
+	Router     *router.Router
+	Logger     *zap.Logger
+	bootLogger *zap.Logger
+	Providers  *telemetry.Providers
+	Workers    map[string]Worker
 
 	// envs is the resolved env map: the framework declarations merged with the
 	// caller's ExtraEnvs overrides. Internal reads go through it, never through
@@ -121,7 +121,7 @@ func Run(cfg *Config) error {
 		return err
 	}
 
-	s.logStartup(
+	s.logBoot(
 		zap.String("section", "Routes configuration"),
 		zap.Strings("routes", s.Router.SortedRoutes(s.Echo)),
 	)
@@ -185,18 +185,18 @@ func newServer(cfg *Config) (*server, error) {
 	return s, nil
 }
 
-// setup wires the server in dependency order: startup logger, env, logger, telemetry, middlewares, and routes.
+// setup wires the server in dependency order: boot logger, env, logger, telemetry, middlewares, and routes.
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
 	s.Echo.HidePort = true
 
-	startupLogger, err := echozap.NewStartup()
+	bootLogger, err := echozap.NewBoot()
 	if err != nil {
 		return err
 	}
-	s.startupLogger = startupLogger
-	s.logStartup(zap.String("fastecho_version", version.Get()))
+	s.bootLogger = bootLogger
+	s.logBoot(zap.String("fastecho_version", version.Get()))
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -249,7 +249,7 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	s.logStartup(
+	s.logBoot(
 		zap.String("section", "Log configuration"),
 		zap.String("log_level_env", logLevel),
 		zap.String("echozap_level", s.Logger.Level().String()),
@@ -310,12 +310,12 @@ func (s *server) logTelemetryConfig(info telemetry.Info) {
 			zap.String("metrics_otlp_endpoint", info.MetricsOTLPEndpoint),
 		)
 	}
-	s.logStartup(fields...)
+	s.logBoot(fields...)
 }
 
-func (s *server) logStartup(fields ...zap.Field) {
-	if s.startupLogger != nil {
-		s.startupLogger.Info("startup", fields...)
+func (s *server) logBoot(fields ...zap.Field) {
+	if s.bootLogger != nil {
+		s.bootLogger.Info("startup", fields...)
 	}
 }
 
