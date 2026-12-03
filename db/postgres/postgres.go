@@ -164,12 +164,7 @@ type dbConfig struct {
 
 // setup creates a new database based on the configuration given.
 func (c *dbConfig) setup(cfg *gorm.Config, opts ...db.Option) (*gorm.DB, error) {
-	dsn, err := c.buildDSN()
-	if err != nil {
-		return nil, err
-	}
-
-	gdb, err := db.Open(postgres.Open(dsn), cfg, DefaultSlowThreshold, opts...)
+	gdb, err := db.Open(postgres.Open(c.buildDSN()), cfg, DefaultSlowThreshold, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +182,7 @@ func (c *dbConfig) setup(cfg *gorm.Config, opts ...db.Option) (*gorm.DB, error) 
 }
 
 // buildDSN builds the Data Source Name (DSN) which represents the database connection string.
-func (c *dbConfig) buildDSN() (string, error) {
+func (c *dbConfig) buildDSN() string {
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=%v TimeZone=%s",
 		c.Hostname,
 		c.Username,
@@ -201,14 +196,14 @@ func (c *dbConfig) buildDSN() (string, error) {
 		dsn += " default_query_exec_mode=" + c.QueryExecMode
 	}
 
-	return dsn, nil
+	return dsn
 }
 
 // migrateDB migrates the database to the latest version using goose.
-func migrateDB(db *sql.DB) error {
+func migrateDB(sqlDB *sql.DB) error {
 	provider, err := goose.NewProvider(
 		goose.DialectPostgres,
-		db,
+		sqlDB,
 		os.DirFS("db/migrations"),
 	)
 

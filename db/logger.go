@@ -81,12 +81,12 @@ func (l *gormLogger) Error(ctx context.Context, msg string, args ...any) {
 }
 
 func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	if l.level <= logger.Silent {
+	if l.level <= logger.Silent || errors.Is(err, gorm.ErrRecordNotFound) {
 		return
 	}
 
 	elapsed := time.Since(begin)
-	failed := err != nil && !errors.Is(err, gorm.ErrRecordNotFound)
+	failed := err != nil
 	slow := l.slowThreshold > 0 && elapsed > l.slowThreshold
 
 	fields := func() []zap.Field {

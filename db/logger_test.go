@@ -80,6 +80,12 @@ func TestLogger_ErrorsButNotRecordNotFound(t *testing.T) {
 	assert.Equal(t, "query failed", logs.All()[0].Message)
 }
 
+func TestLogger_RecordNotFoundNotLoggedAtDebug(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	traceQuery(context.Background(), NewLogger(z, time.Millisecond), time.Hour, gorm.ErrRecordNotFound)
+	assert.Zero(t, logs.Len())
+}
+
 func TestLogger_SilentLogsNothing(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
 	traceQuery(context.Background(), NewLogger(z, time.Millisecond).LogMode(logger.Silent), time.Hour, errors.New("boom"))

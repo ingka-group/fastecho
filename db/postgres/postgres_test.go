@@ -24,9 +24,9 @@ import (
 
 func TestBuildDSN(t *testing.T) {
 	c := &dbConfig{Hostname: "h", Username: "u", Password: "p", Name: "n", Port: 5432, SSLMode: "disable", TimeZone: time.UTC}
-	got, _ := c.buildDSN()
+	got := c.buildDSN()
 	assert.Equal(t, "host=h user=u password=p dbname=n port=5432 sslmode=disable TimeZone=UTC", got)
 	c.QueryExecMode = "cache_describe"
-	got, _ = c.buildDSN()
+	got = c.buildDSN()
 	assert.True(t, strings.HasSuffix(got, " default_query_exec_mode=cache_describe"))
 }
