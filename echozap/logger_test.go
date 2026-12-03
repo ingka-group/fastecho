@@ -66,13 +66,17 @@ func TestNew(t *testing.T) {
 
 func TestNewConfig_SameEncodingForEveryLevel(t *testing.T) {
 	for _, lvl := range []string{"debug", "info", "warn", "error"} {
-		cfg := newConfig(lvl)
+		cfg := newConfig(lvl, Options{})
 		assert.Equal(t, "json", cfg.Encoding)
 		assert.Equal(t, ZapLevel(lvl), cfg.Level.Level())
 		assert.False(t, cfg.Development)
-		assert.False(t, cfg.DisableStacktrace)
 		assert.Equal(t, []string{"stdout"}, cfg.OutputPaths)
 	}
+}
+
+func TestNewConfig_TracingDropsStacktrace(t *testing.T) {
+	assert.True(t, newConfig("info", Options{Tracing: true}).DisableStacktrace)
+	assert.False(t, newConfig("info", Options{Tracing: false}).DisableStacktrace)
 }
 
 func TestZapLevel(t *testing.T) {
@@ -91,6 +95,6 @@ func TestZapLevel(t *testing.T) {
 }
 
 func TestNewConfig_NoSamplingAtDebug(t *testing.T) {
-	assert.Nil(t, newConfig("debug").Sampling)
-	assert.NotNil(t, newConfig("info").Sampling)
+	assert.Nil(t, newConfig("debug", Options{}).Sampling)
+	assert.NotNil(t, newConfig("info", Options{}).Sampling)
 }

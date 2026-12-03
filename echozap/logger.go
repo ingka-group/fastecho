@@ -37,15 +37,27 @@ func ZapLevel(level string) zapcore.Level {
 	}
 }
 
+// Options configures the logger built by NewWithOptions.
+type Options struct {
+	// Tracing drops stack traces from error logs, because the trace already
+	// points at the failing span.
+	Tracing bool
+}
+
 // New provides a JSON structured logger that writes to stdout.
 // The level is read from LOG_LEVEL, defaulting to info when unset or unknown.
 func New() (*zap.Logger, error) {
-	return newConfig(env.GetLogLevel()).Build()
+	return NewWithOptions(Options{})
+}
+
+// NewWithOptions is New with Options.
+func NewWithOptions(o Options) (*zap.Logger, error) {
+	return newConfig(env.GetLogLevel(), o).Build()
 }
 
 // newConfig builds the same JSON config for every level, starting from zap's
 // production config so all environments log alike.
-func newConfig(level string) zap.Config {
+func newConfig(level string, o Options) zap.Config {
 	config := zap.NewProductionConfig()
 	config.Level = zap.NewAtomicLevelAt(ZapLevel(level))
 
@@ -57,6 +69,10 @@ func newConfig(level string) zap.Config {
 
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
+
+	// With tracing on, the error is recorded on the request span, which shows
+	// where the request failed; the stack trace would only add noise.
+	config.DisableStacktrace = o.Tracing
 
 	// Keep every line while debugging; sampling drops repeated messages.
 	if level == env.DebugLogLevel {

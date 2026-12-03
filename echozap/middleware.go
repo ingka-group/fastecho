@@ -90,27 +90,14 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			default:
 				lvl, msg = zapcore.DebugLevel, "Success"
 			}
-			// Prefer the fctx request logger (carries correlation fields and
-			// span-based stack-trace policy), falling back to log when this
-			// middleware is used standalone or the request context was replaced.
-			reqCtx := req.Context()
-			reqLog, fromCtx := fctx.LoggerFrom(reqCtx)
-			if !fromCtx {
-				reqLog = log
-			}
-
 			// Check before building any field: at prod level every 2xx line is
 			// dropped, and this keeps that hot path allocation-free.
-			ce := reqLog.Check(lvl, msg)
+			ce := log.Check(lvl, msg)
 			if ce == nil {
 				return err
 			}
 
-			var fields []zap.Field
-			if !fromCtx {
-				fields = fctx.Fields(reqCtx)
-			}
-			fields = append(fields,
+			fields := append(fctx.Fields(req.Context()),
 				zap.String("remote_ip", c.RealIP()),
 				zap.Float64("latency_ms", float64(time.Since(start))/float64(time.Millisecond)),
 				zap.String("host", req.Host),
@@ -120,7 +107,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 				zap.Int64("size", res.Size),
 				zap.String("user_agent", req.UserAgent()),
 			)
-			if fctx.RequestID(reqCtx) == "" {
+			if fctx.RequestID(req.Context()) == "" {
 				if reqID := res.Header().Get(echo.HeaderXRequestID); reqID != "" {
 					fields = append(fields, zap.String("request_id", reqID))
 				}

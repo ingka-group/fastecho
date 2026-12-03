@@ -42,25 +42,12 @@ func WithRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, requestIDKey{}, id)
 }
 
-// MiddlewareConfig configures [MiddlewareWithConfig].
-type MiddlewareConfig struct {
-	// SuppressStacktraceOnSampledSpan drops stack traces from the request
-	// logger when the request carries a sampled span, because the exported
-	// trace already points at the failing span.
-	SuppressStacktraceOnSampledSpan bool
-}
-
 // Middleware injects logger, tracer, and request ID into the request's
 // context.Context, making them available via [Logger], [Tracer], and
 // [RequestID].
 //
 // tracer may be nil (tracing disabled). [Tracer] returns a no-op fallback.
 func Middleware(logger *zap.Logger, tracer trace.Tracer) echo.MiddlewareFunc {
-	return MiddlewareWithConfig(logger, tracer, MiddlewareConfig{})
-}
-
-// MiddlewareWithConfig is [Middleware] with [MiddlewareConfig].
-func MiddlewareWithConfig(logger *zap.Logger, tracer trace.Tracer, cfg MiddlewareConfig) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(ec echo.Context) error {
 			req := ec.Request()
@@ -73,7 +60,7 @@ func MiddlewareWithConfig(logger *zap.Logger, tracer trace.Tracer, cfg Middlewar
 				)
 			}
 
-			ctx = WithLogger(ctx, EnrichLogger(ctx, logger, cfg.SuppressStacktraceOnSampledSpan))
+			ctx = WithLogger(ctx, logger.With(Fields(ctx)...))
 			if tracer != nil {
 				ctx = WithTracer(ctx, tracer)
 			}
