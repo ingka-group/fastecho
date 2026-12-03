@@ -249,7 +249,7 @@ func (s *server) loadEnv(cfg *Config) error {
 
 // setupLogger builds the zap logger and reports the resolved log level.
 func (s *server) setupLogger(cfg *Config) error {
-	// Normalized read (warn + debug fallback on unknown values) — the same value
+	// Normalized read (warn + info fallback on unknown values) — the same value
 	// echozap builds the logger from, so the banner cannot disagree with it.
 	logLevel := env.GetLogLevel()
 	tracing := telemetry.TracesEnabled(cfg.Opts.Tracing.Skip)

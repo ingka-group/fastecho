@@ -9,11 +9,12 @@ minor releases may include breaking changes.
 
 ### Added
 
-- `LOG_LEVEL` takes the standard values `debug`, `info`, `warn` and `error` (trimmed, case-insensitive). Unset still means `debug`.
+- `LOG_LEVEL` takes the standard values `debug`, `info`, `warn` and `error` (trimmed, case-insensitive).
 - `echozap.NewWithOptions` and `telemetry.TracesEnabled`.
 
 ### Changed
 
+- Unset `LOG_LEVEL` now means `info`; before, it meant `dev` (debug). Unknown values also fall back to `info`.
 - One JSON log format in every environment. Before, `dev` and `test` used zap's development config, with a stack trace on every `warn`.
 - No `stacktrace` on error lines when traces are exported. Without traces, `error` lines and above keep their stack trace. Recovered panics still log their stack.
 - `caller` is the full file path.

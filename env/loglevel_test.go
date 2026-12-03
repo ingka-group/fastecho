@@ -22,11 +22,11 @@ import (
 
 func TestGetLogLevel(t *testing.T) {
 	tests := []struct{ in, want string }{
-		{"", "debug"},
+		{"", "info"},
 		{"debug", "debug"}, {"info", "info"}, {"warn", "warn"}, {"error", "error"},
 		{" INFO ", "info"},
 		{"dev", "debug"}, {"test", "info"}, {"prod", "warn"},
-		{"verbose", "debug"},
+		{"verbose", "info"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
@@ -34,4 +34,8 @@ func TestGetLogLevel(t *testing.T) {
 			assert.Equal(t, tt.want, GetLogLevel())
 		})
 	}
+}
+
+func TestNewLogLevelVar_DefaultsToInfo(t *testing.T) {
+	assert.Equal(t, InfoLogLevel, NewLogLevelVar().DefaultValue)
 }

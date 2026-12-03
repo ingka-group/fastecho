@@ -159,9 +159,9 @@ Fastecho defines the following env vars internally:
 | `PORT`              | `8080`                  | Server port                   |
 | `SWAGGER_UI_TITLE`  | `FastEcho Service`      | Title for Swagger UI          |
 | `SWAGGER_JSON_PATH` | `/swagger/swagger.json` | Path to swagger.json          |
-| `LOG_LEVEL`         | `debug`                 | One of: `debug`, `info`, `warn`, `error` |
+| `LOG_LEVEL`         | `info`                  | One of: `debug`, `info`, `warn`, `error` |
 
-`LOG_LEVEL` is trimmed and case-insensitive. An unknown value logs a warning and falls back to `debug`. The old values still work but are deprecated and log a warning: `dev` → `debug`, `test` → `info`, `prod` → `warn`. The level also sets gorm's log level: `debug` logs every query, `info` and `warn` log slow queries and warnings, `error` logs errors only.
+`LOG_LEVEL` is trimmed and case-insensitive. An unknown value logs a warning and falls back to `info`. The old values still work but are deprecated and log a warning: `dev` → `debug`, `test` → `info`, `prod` → `warn`. The level also sets gorm's log level: `debug` logs every query, `info` and `warn` log slow queries and warnings, `error` logs errors only.
 
 Every level writes the same JSON lines to stdout, with the full file path in `caller`. When traces are exported (tracing is not skipped and `OTEL_TRACES_EXPORTER` is not `none`), error lines carry no `stacktrace`: the trace points at the failing span. Without traces, `error` lines and above carry a `stacktrace`. Recovered panics always log their stack.
 
