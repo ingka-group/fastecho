@@ -35,8 +35,8 @@ import (
 	"github.com/ingka-group/fastecho/env"
 )
 
-// DefaultSlowThreshold is the slow-query threshold when no db.WithSlowThreshold is given.
-const DefaultSlowThreshold = 200 * time.Millisecond
+// DefaultSlowQueryThreshold is the slow-query threshold when no db.WithSlowQueryThreshold is given.
+const DefaultSlowQueryThreshold = 200 * time.Millisecond
 
 const (
 	dbName            = "DB_NAME"
@@ -106,7 +106,7 @@ func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
 	if dsn == "" {
 		return nil, errors.New("postgres: dsn is empty")
 	}
-	return db.Open(postgres.Open(dsn), DefaultSlowThreshold, opts...)
+	return db.Open(postgres.Open(dsn), DefaultSlowQueryThreshold, opts...)
 }
 
 // New opens a gorm database on Postgres, configured through the DB_*
@@ -124,17 +124,17 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 	}
 
 	slow := "custom logger"
-	if t, ok := db.SlowThreshold(gdb); ok {
+	if t, ok := db.SlowQueryThreshold(gdb); ok {
 		slow = t.String()
 	}
 
-	logger, _ := echozap.NewBoot()
-	if logger != nil {
-		defer func() { _ = logger.Sync() }()
-		logger.Info("startup",
+	bootLogger, _ := echozap.NewBoot()
+	if bootLogger != nil {
+		defer func() { _ = bootLogger.Sync() }()
+		bootLogger.Info("startup",
 			zap.String("section", "Database configuration"),
 			zap.String("log_level_env", env.GetLogLevel()),
-			zap.String("slow_threshold", slow),
+			zap.String("slow_query_threshold", slow),
 		)
 	}
 
@@ -143,7 +143,7 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	err = migrateDB(sqlDb, logger)
+	err = migrateDB(sqlDb, bootLogger)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func (c *dbConfig) buildDSN() string {
 }
 
 // migrateDB migrates the database to the latest version using goose.
-func migrateDB(sqlDB *sql.DB, logger *zap.Logger) error {
+func migrateDB(sqlDB *sql.DB, bootLogger *zap.Logger) error {
 	provider, err := goose.NewProvider(
 		goose.DialectPostgres,
 		sqlDB,
@@ -245,8 +245,8 @@ func migrateDB(sqlDB *sql.DB, logger *zap.Logger) error {
 			return results[i].Error
 		}
 
-		if logger != nil {
-			logger.Info("migration applied", zap.String("path", results[i].Source.Path))
+		if bootLogger != nil {
+			bootLogger.Info("migration applied", zap.String("path", results[i].Source.Path))
 		}
 	}
 

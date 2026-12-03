@@ -9,16 +9,16 @@ minor releases may include breaking changes.
 
 ### Added
 
-- `db` package: `db.Open` with the options `db.WithSlowThreshold`,
+- `db` package: `db.Open` with the options `db.WithSlowQueryThreshold`,
   `db.WithLogger`, and `db.WithGormConfig`, and `db.NewLogger`, a gorm logger
   that writes JSON through zap with `trace_id`, `span_id`, `request_id`,
   `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes). Slow queries
   log as `warn`, failed queries as `error`, and with `debug` every query logs.
 - `db/postgres`: `postgres.New(opts...)` (configured by the same `DB_*` env
   vars as `NewDB`), `postgres.Open(dsn, opts...)`, and
-  `postgres.DSN(extra...)`. Default slow threshold `200ms`.
+  `postgres.DSN(extra...)`. Default slow-query threshold `200ms`.
 - `db/bigquery`: `bigquery.New(projectID, dataset, opts...)` and
-  `bigquery.Open(dsn, opts...)`. Default slow threshold `2s`.
+  `bigquery.Open(dsn, opts...)`. Default slow-query threshold `2s`.
 
 ### Changed
 
@@ -28,8 +28,8 @@ minor releases may include breaking changes.
 - `telemetry.Providers.PrintConfiguration` is replaced by `Info()`, and `router.Router.PrintRoutes` by `SortedRoutes(e)` so sub-packages return data and `fastecho` owns startup logging.
 - `NewDB` with a `nil` config now logs JSON through zap instead of gorm's
   colored text logger. In `prod` (`LOG_LEVEL=prod`), slow queries (`>200ms`)
-  now log as `warn` instead of errors only. The banner shows `slow threshold`
-  instead of `GORM level`.
+  now log as `warn` instead of errors only. The startup log reports
+  `slow_query_threshold` instead of `GORM level`.
 
 ### Deprecated
 

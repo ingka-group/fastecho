@@ -30,8 +30,8 @@ import (
 	"github.com/ingka-group/fastecho/echozap"
 )
 
-// DefaultSlowThreshold is the slow-query threshold when no db.WithSlowThreshold is given.
-const DefaultSlowThreshold = 2 * time.Second
+// DefaultSlowQueryThreshold is the slow-query threshold when no db.WithSlowQueryThreshold is given.
+const DefaultSlowQueryThreshold = 2 * time.Second
 
 // New opens a gorm database on BigQuery project projectID. dataset may be
 // empty; queries then name tables as dataset.table.
@@ -52,23 +52,23 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	gdb, err := db.Open(bigquery.Open(rawDSN), DefaultSlowThreshold, opts...)
+	gdb, err := db.Open(bigquery.Open(rawDSN), DefaultSlowQueryThreshold, opts...)
 	if err != nil {
 		return nil, err
 	}
 
 	slow := "custom logger"
-	if t, ok := db.SlowThreshold(gdb); ok {
+	if t, ok := db.SlowQueryThreshold(gdb); ok {
 		slow = t.String()
 	}
-	if logger, logErr := echozap.NewBoot(); logErr == nil {
-		logger.Info("startup",
+	if bootLogger, logErr := echozap.NewBoot(); logErr == nil {
+		bootLogger.Info("startup",
 			zap.String("section", "BigQuery configuration"),
 			zap.String("project", projectID),
 			zap.String("dataset", dataset),
-			zap.String("slow_threshold", slow),
+			zap.String("slow_query_threshold", slow),
 		)
-		_ = logger.Sync()
+		_ = bootLogger.Sync()
 	}
 
 	return gdb, nil

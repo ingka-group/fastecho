@@ -55,22 +55,22 @@ func TestOpen_WithNilGormConfigIsNoOp(t *testing.T) {
 	assert.IsType(t, &gormLogger{}, gdb.Config.Logger)
 }
 
-func TestOpen_SlowThresholdOption(t *testing.T) {
+func TestOpen_SlowQueryThresholdOption(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
-	gdb, err := Open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithSlowThreshold(time.Nanosecond))
+	gdb, err := Open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithSlowQueryThreshold(time.Nanosecond))
 	require.NoError(t, err)
 	gdb.Config.Logger.Trace(context.Background(), time.Now().Add(-time.Millisecond), func() (string, int64) { return "SELECT 1", 0 }, nil)
 	assert.Equal(t, 1, logs.FilterMessage("slow query").Len())
 
-	got, ok := SlowThreshold(gdb)
+	got, ok := SlowQueryThreshold(gdb)
 	assert.True(t, ok)
 	assert.Equal(t, time.Nanosecond, got)
 }
 
-func TestSlowThreshold_CallerLogger(t *testing.T) {
+func TestSlowQueryThreshold_CallerLogger(t *testing.T) {
 	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: logger.Discard, DisableAutomaticPing: true}))
 	require.NoError(t, err)
-	_, ok := SlowThreshold(gdb)
+	_, ok := SlowQueryThreshold(gdb)
 	assert.False(t, ok)
 }
 
@@ -79,8 +79,8 @@ func TestOpen_IgnoresNilOption(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestSlowThreshold_NilDB(t *testing.T) {
-	d, ok := SlowThreshold(nil)
+func TestSlowQueryThreshold_NilDB(t *testing.T) {
+	d, ok := SlowQueryThreshold(nil)
 	assert.False(t, ok)
 	assert.Zero(t, d)
 }

@@ -59,10 +59,10 @@ func TestOpen_DoesNotRequireDBEnvVars(t *testing.T) {
 		"host=localhost user=u password=p dbname=n port=5432 sslmode=disable",
 		db.WithGormConfig(&gorm.Config{DisableAutomaticPing: true}),
 		db.WithLogger(zap.NewNop()),
-		db.WithSlowThreshold(time.Second),
+		db.WithSlowQueryThreshold(time.Second),
 	)
 	require.NoError(t, err)
-	got, ok := db.SlowThreshold(gdb)
+	got, ok := db.SlowQueryThreshold(gdb)
 	assert.True(t, ok)
 	assert.Equal(t, time.Second, got)
 }

@@ -31,16 +31,16 @@ import (
 )
 
 type gormLogger struct {
-	z             *zap.Logger
-	slowThreshold time.Duration
-	level         logger.LogLevel
+	z                  *zap.Logger
+	slowQueryThreshold time.Duration
+	level              logger.LogLevel
 }
 
 // NewLogger returns a gorm logger that writes through z. The gorm level
 // follows z: debug logs every query, warn logs slow queries and errors,
-// anything higher logs errors only. A slowThreshold of 0 disables slow-query
-// logging.
-func NewLogger(z *zap.Logger, slowThreshold time.Duration) logger.Interface {
+// anything higher logs errors only. A slowQueryThreshold of 0 disables
+// slow-query logging.
+func NewLogger(z *zap.Logger, slowQueryThreshold time.Duration) logger.Interface {
 	if z == nil {
 		z = zap.NewNop()
 	}
@@ -54,9 +54,9 @@ func NewLogger(z *zap.Logger, slowThreshold time.Duration) logger.Interface {
 	}
 
 	return &gormLogger{
-		z:             z.WithOptions(zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel+1)),
-		slowThreshold: slowThreshold,
-		level:         level,
+		z:                  z.WithOptions(zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel+1)),
+		slowQueryThreshold: slowQueryThreshold,
+		level:              level,
 	}
 }
 
@@ -91,7 +91,7 @@ func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (stri
 
 	elapsed := time.Since(begin)
 	failed := err != nil && !errors.Is(err, gorm.ErrRecordNotFound)
-	slow := l.slowThreshold > 0 && elapsed > l.slowThreshold
+	slow := l.slowQueryThreshold > 0 && elapsed > l.slowQueryThreshold
 
 	fields := func(caller string) []zap.Field {
 		sql, rows := fc()
