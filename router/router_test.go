@@ -15,36 +15,28 @@
 package router
 
 import (
-	"bytes"
-	"encoding/json"
 	"testing"
 
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/ingka-group/fastecho/internal/banner"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
-func TestPrintRoutes_NotTerminal_PrintsJSONArray(t *testing.T) {
-	var buf bytes.Buffer
-	banner.SetForTest(t, &buf, false)
+func TestPrintRoutes_LogsSortedRoutes(t *testing.T) {
+	obs, logs := observer.New(zap.InfoLevel)
 	e := echo.New()
 	e.POST("/b", nil)
 	e.GET("/a", nil)
-	(&Router{}).PrintRoutes(e)
-	var got map[string]any
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
-	assert.Equal(t, "Routes configuration", got["section"])
-	assert.Equal(t, []any{"GET    /a", "POST   /b"}, got["routes"])
-}
 
-func TestPrintRoutes_Terminal_PrintsSortedList(t *testing.T) {
-	var buf bytes.Buffer
-	banner.SetForTest(t, &buf, true)
-	e := echo.New()
-	e.POST("/b", nil)
-	e.GET("/a", nil)
-	(&Router{}).PrintRoutes(e)
-	assert.Equal(t, "\nRoutes configuration\n  GET    /a\n  POST   /b\n\n", buf.String())
+	r := &Router{logger: zap.New(obs)}
+	r.PrintRoutes(e)
+
+	require.Equal(t, 1, logs.Len())
+	entry := logs.All()[0]
+	assert.Equal(t, "startup", entry.Message)
+	ctx := entry.ContextMap()
+	assert.Equal(t, "Routes configuration", ctx["section"])
+	assert.Equal(t, []any{"GET /a", "POST /b"}, ctx["routes"])
 }

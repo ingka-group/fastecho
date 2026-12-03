@@ -59,3 +59,11 @@ func TestNew(t *testing.T) {
 		})
 	}
 }
+
+func TestNewStartup_AlwaysInfoLevel(t *testing.T) {
+	t.Setenv(env.LogLevel, env.ProdLogLevel)
+	logger, err := NewStartup()
+	assert.NoError(t, err)
+	assert.True(t, logger.Core().Enabled(zapcore.InfoLevel))
+	assert.False(t, logger.Core().Enabled(zapcore.DebugLevel))
+}

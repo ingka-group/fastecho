@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -38,8 +37,9 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 	"go.opentelemetry.io/otel/trace"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
+	"go.uber.org/zap"
 
-	"github.com/ingka-group/fastecho/internal/banner"
+	"github.com/ingka-group/fastecho/echozap"
 )
 
 // OTEL_* environment variable names read by this package (and the OTel SDK).
@@ -88,6 +88,7 @@ func applyOTelEnvDefaults(cfg Config) error {
 type Config struct {
 	SkipTraces  bool
 	SkipMetrics bool
+	Logger      *zap.Logger
 }
 
 // Providers holds the configured providers and a single shutdown closer.
@@ -130,7 +131,12 @@ func Init(ctx context.Context, cfg Config) (*Providers, error) {
 	// The resource, not the env var, is checked: service.name may equally come
 	// from OTEL_RESOURCE_ATTRIBUTES.
 	if (!cfg.SkipTraces || !cfg.SkipMetrics) && !hasServiceName(res) {
-		fmt.Fprintln(os.Stderr, "FastEcho telemetry: no service name is set; spans and metrics will report as \"unknown_service\", collapsing every unnamed service together. Set OTEL_SERVICE_NAME to identify this service.")
+		msg := "FastEcho telemetry: no service name is set; spans and metrics will report as \"unknown_service\", collapsing every unnamed service together. Set OTEL_SERVICE_NAME to identify this service."
+		if cfg.Logger != nil {
+			cfg.Logger.Warn(msg)
+		} else {
+			fmt.Fprintln(os.Stderr, msg)
+		}
 	}
 
 	p := &Providers{
@@ -237,19 +243,20 @@ func (p *Providers) PrintConfiguration() {
 	if p == nil {
 		return
 	}
-	kvs := []string{
-		"Service name", os.Getenv(otelServiceName),
-		"Traces enabled", strconv.FormatBool(!p.cfg.SkipTraces),
+	fields := []zap.Field{
+		zap.String("section", "Telemetry configuration"),
+		zap.String("service_name", os.Getenv(otelServiceName)),
+		zap.Bool("traces_enabled", !p.cfg.SkipTraces),
 	}
 	if !p.cfg.SkipTraces {
 		te := os.Getenv(otelTracesExporter)
-		kvs = append(kvs, "Traces exporter", te)
+		fields = append(fields, zap.String("traces_exporter", te))
 		// OTLP transport is only meaningful when the traces exporter is OTLP.
 		if te == "otlp" {
 			proto := otlpProtocol(otelOTLPTracesProtocol)
-			kvs = append(kvs,
-				"Traces OTLP protocol", proto,
-				"Traces OTLP endpoint", otlpEndpoint(otelOTLPTracesEndpoint, proto),
+			fields = append(fields,
+				zap.String("traces_otlp_protocol", proto),
+				zap.String("traces_otlp_endpoint", otlpEndpoint(otelOTLPTracesEndpoint, proto)),
 			)
 		}
 	}
@@ -262,20 +269,30 @@ func (p *Providers) PrintConfiguration() {
 	case me == "prometheus":
 		delivery = "pull (/metrics)"
 	}
-	kvs = append(kvs, "Metrics enabled", strconv.FormatBool(!p.cfg.SkipMetrics))
+	fields = append(fields, zap.Bool("metrics_enabled", !p.cfg.SkipMetrics))
 	if !p.cfg.SkipMetrics {
-		kvs = append(kvs, "Metrics exporter", me)
+		fields = append(fields, zap.String("metrics_exporter", me))
 	}
-	kvs = append(kvs, "Metrics delivery", delivery)
+	fields = append(fields, zap.String("metrics_delivery", delivery))
 	// OTLP transport is only meaningful when metrics push over OTLP.
 	if !p.cfg.SkipMetrics && me == "otlp" {
 		proto := otlpProtocol(otelOTLPMetricsProtocol)
-		kvs = append(kvs,
-			"Metrics OTLP protocol", proto,
-			"Metrics OTLP endpoint", otlpEndpoint(otelOTLPMetricsEndpoint, proto),
+		fields = append(fields,
+			zap.String("metrics_otlp_protocol", proto),
+			zap.String("metrics_otlp_endpoint", otlpEndpoint(otelOTLPMetricsEndpoint, proto)),
 		)
 	}
-	banner.PrintSection("Telemetry configuration", kvs...)
+
+	log := p.cfg.Logger
+	if log == nil {
+		var err error
+		log, err = echozap.NewStartup()
+		if err != nil {
+			return
+		}
+		defer func() { _ = log.Sync() }()
+	}
+	log.Info("startup", fields...)
 }
 
 // otlpProtocol resolves the OTLP transport for a signal: the signal-specific

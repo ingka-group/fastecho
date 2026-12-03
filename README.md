@@ -67,7 +67,7 @@ if err := fastecho.Run(&config); err != nil {
 
 We integrated `go.uber.org/zap`
 
-At startup fastecho prints its configuration. In a terminal (e.g. `make run`) this is a readable banner with the route list. When stdout is not a terminal (Kubernetes, `docker compose` without `tty: true`, `| cat`), each section is one JSON line with `"msg":"startup"` and `"section":"<title>"`, and the routes section carries the routes as a JSON array.
+At startup fastecho logs its resolved configuration as structured JSON lines (`"msg":"startup"`, `"section":"<title>"`, and routes as a JSON array under `routes`). Startup lines always emit at `info` level so restarts and configuration remain visible even when `LOG_LEVEL` is set higher.
 
 ### Request context
 

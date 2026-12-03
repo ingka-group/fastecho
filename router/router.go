@@ -24,16 +24,18 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	swguicdn "github.com/swaggest/swgui/v5cdn"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 
+	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/errs"
 	"github.com/ingka-group/fastecho/health"
-	"github.com/ingka-group/fastecho/internal/banner"
 )
 
 // Router contains all the available routes of the service.
 type Router struct {
 	Routes []Route
+	logger *zap.Logger
 }
 
 // Config contains the configuration for the router.
@@ -46,6 +48,7 @@ type Config struct {
 	SwaggerTitle     string
 	SwaggerPath      string
 	MetricsGatherer  prometheus.Gatherer // served at /metrics (merged OTel + default registry); nil when metrics aren't scraped
+	Logger           *zap.Logger
 }
 
 // Route contains the details of a route.
@@ -60,6 +63,7 @@ type Route struct {
 func NewRouter(cfg Config) (*Router, error) {
 	r := &Router{
 		Routes: make([]Route, 0),
+		logger: cfg.Logger,
 	}
 
 	if !cfg.SkipHealthChecks {
@@ -180,9 +184,22 @@ func (r *Router) PrintRoutes(e *echo.Echo) {
 
 	items := make([]string, len(routes))
 	for i, route := range routes {
-		items[i] = fmt.Sprintf("%-6s %s", route.Method, route.Path)
+		items[i] = fmt.Sprintf("%s %s", route.Method, route.Path)
 	}
-	banner.PrintList("Routes configuration", "routes", items)
+
+	log := r.logger
+	if log == nil {
+		var err error
+		log, err = echozap.NewStartup()
+		if err != nil {
+			return
+		}
+		defer func() { _ = log.Sync() }()
+	}
+	log.Info("startup",
+		zap.String("section", "Routes configuration"),
+		zap.Strings("routes", items),
+	)
 }
 
 // serveSwaggerUI serves the swagger UI.

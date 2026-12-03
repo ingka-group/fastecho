@@ -9,14 +9,9 @@ minor releases may include breaking changes.
 
 ### Changed
 
-- Startup output is JSON when stdout is not a terminal (detected with
-  `golang.org/x/term`): each banner section is one line with `"level":"info"`,
-  `"msg":"startup"`, `"section":"<title>"` and its keys in snake case. In a
-  terminal the banner stays as before.
-- Outside a terminal the routes section prints the routes as a JSON array on
-  one line instead of one plain-text line per route.
-- Echo's `⇨ http server started on ...` line is hidden. The boot line emits the
-  fastecho version as JSON outside a terminal.
+- Startup output is now emitted as structured JSON lines via zap (`echozap.NewStartup`), always at `info` level so boot configuration and restarts are visible even when `LOG_LEVEL` is `prod`/`warn`/`error`.
+- The routes section logs the sorted routes as a JSON array under `routes` on one line instead of one plain-text line per route.
+- Echo's `⇨ http server started on ...` line is hidden, and incidental plain-text boot notices (missing `.env`, "Registering plugin routes") are removed.
 
 ## v0.17.0
 

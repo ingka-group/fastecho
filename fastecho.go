@@ -37,7 +37,6 @@ import (
 	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/env"
 	"github.com/ingka-group/fastecho/fctx"
-	"github.com/ingka-group/fastecho/internal/banner"
 	"github.com/ingka-group/fastecho/internal/version"
 	"github.com/ingka-group/fastecho/router"
 	"github.com/ingka-group/fastecho/telemetry"
@@ -80,11 +79,12 @@ var (
 
 // server is a wrapper around Echo.
 type server struct {
-	Echo      *echo.Echo
-	Router    *router.Router
-	Logger    *zap.Logger
-	Providers *telemetry.Providers
-	Workers   map[string]Worker
+	Echo          *echo.Echo
+	Router        *router.Router
+	Logger        *zap.Logger
+	startupLogger *zap.Logger
+	Providers     *telemetry.Providers
+	Workers       map[string]Worker
 
 	// envs is the resolved env map: the framework declarations merged with the
 	// caller's ExtraEnvs overrides. Internal reads go through it, never through
@@ -174,8 +174,6 @@ func newServer(cfg *Config) (*server, error) {
 		cfg = &Config{}
 	}
 
-	banner.PrintBoot(version.Get())
-
 	err := s.setup(cfg)
 	if err != nil {
 		return nil, err
@@ -184,11 +182,18 @@ func newServer(cfg *Config) (*server, error) {
 	return s, nil
 }
 
-// setup wires the server in dependency order: env, logger, telemetry, middlewares, and routes.
+// setup wires the server in dependency order: startup logger, env, logger, telemetry, middlewares, and routes.
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
 	s.Echo.HidePort = true
+
+	startupLogger, err := echozap.NewStartup()
+	if err != nil {
+		return err
+	}
+	s.startupLogger = startupLogger
+	s.startupLogger.Info("startup", zap.String("fastecho_version", version.Get()))
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -241,9 +246,10 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	banner.PrintSection("Log configuration",
-		"LOG_LEVEL (env)", logLevel,
-		"EchoZap level", s.Logger.Level().String(),
+	s.startupLogger.Info("startup",
+		zap.String("section", "Log configuration"),
+		zap.String("log_level_env", logLevel),
+		zap.String("echozap_level", s.Logger.Level().String()),
 	)
 
 	return nil
@@ -255,6 +261,7 @@ func (s *server) setupTelemetry(cfg *Config) error {
 	providers, err := telemetry.Init(context.Background(), telemetry.Config{
 		SkipTraces:  cfg.Opts.Tracing.Skip,
 		SkipMetrics: cfg.Opts.Metrics.Skip,
+		Logger:      s.startupLogger,
 	})
 	if err != nil {
 		return err
@@ -288,6 +295,7 @@ func (s *server) setupRouter(cfg *Config) error {
 			SwaggerTitle:     s.envs[swaggerUITitle].Value,
 			SwaggerPath:      s.envs[swaggerJSONPath].Value,
 			MetricsGatherer:  s.Providers.PrometheusGatherer,
+			Logger:           s.startupLogger,
 		},
 	)
 	if err != nil {
@@ -310,7 +318,6 @@ func (s *server) setupRouter(cfg *Config) error {
 				return errors.New("error registering plugin validation: " + err.Error())
 			}
 		}
-		banner.PrintToTerminal("Registering plugin routes\n")
 		if err = plugin.Routes(s.Echo, fastechoRouter); err != nil {
 			return errors.New("error registering plugin routes: " + err.Error())
 		}

@@ -15,7 +15,6 @@
 package telemetry_test
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"os"
@@ -30,8 +29,9 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.uber.org/goleak"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/ingka-group/fastecho/internal/banner"
 	"github.com/ingka-group/fastecho/telemetry"
 )
 
@@ -94,18 +94,19 @@ func TestInit_ResourceHasServiceName(t *testing.T) {
 	require.NotNil(t, p.TracerProvider)
 }
 
-// PrintConfiguration must actually write the resolved config to the banner.
+// PrintConfiguration must log the resolved config to the configured logger.
 func TestPrintConfiguration_PrintsResolvedConfig(t *testing.T) {
-	t.Setenv("OTEL_SERVICE_NAME", "unit-svc")
-	p := initForTest(t, telemetry.Config{})
+	obs, logs := observer.New(zap.InfoLevel)
+	p := initForTest(t, telemetry.Config{Logger: zap.New(obs)})
 
-	var buf bytes.Buffer
-	banner.SetForTest(t, &buf, true)
 	p.PrintConfiguration()
 
-	assert.Contains(t, buf.String(), "Telemetry configuration")
-	assert.Contains(t, buf.String(), "Service name")
-	assert.Contains(t, buf.String(), "unit-svc")
+	require.Equal(t, 1, logs.Len())
+	entry := logs.All()[0]
+	assert.Equal(t, "startup", entry.Message)
+	ctx := entry.ContextMap()
+	assert.Equal(t, "Telemetry configuration", ctx["section"])
+	assert.Equal(t, "unit-svc", ctx["service_name"])
 }
 
 // Missing service name warns but doesn't fail Init.
