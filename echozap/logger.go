@@ -65,9 +65,6 @@ func newConfig(level string, o Options) zap.Config {
 	// Use human-readable timestamp
 	config.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
 
-	// Full path, so a reader can open the file that logged the line.
-	config.EncoderConfig.EncodeCaller = zapcore.FullCallerEncoder
-
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
 

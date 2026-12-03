@@ -15,7 +15,6 @@
 package echozap
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -71,7 +70,6 @@ func TestNewConfig_SameEncodingForEveryLevel(t *testing.T) {
 		assert.Equal(t, "json", cfg.Encoding)
 		assert.Equal(t, ZapLevel(lvl), cfg.Level.Level())
 		assert.False(t, cfg.Development)
-		assert.Equal(t, fmt.Sprintf("%p", zapcore.CallerEncoder(zapcore.FullCallerEncoder)), fmt.Sprintf("%p", cfg.EncoderConfig.EncodeCaller))
 		assert.Equal(t, []string{"stdout"}, cfg.OutputPaths)
 	}
 }
