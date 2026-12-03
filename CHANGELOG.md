@@ -7,12 +7,31 @@ minor releases may include breaking changes.
 
 ## v0.18.0
 
+### Added
+
+- `db` package: `db.Open` with the options `db.WithSlowThreshold` and
+  `db.WithLogger`, and `db.NewLogger`, a gorm logger that writes JSON through
+  zap with `trace_id`, `span_id`, `request_id`, `caller`, `elapsed_ms`, `rows`
+  and `sql` (cut to 2048 bytes). Slow queries log as `warn`, failed queries as
+  `error`, and with `debug` every query logs.
+- `db/postgres`: `postgres.New(cfg, opts...)`, configured by the same `DB_*`
+  env vars as `NewDB`. Default slow threshold `200ms`.
+- `db/bigquery`: `bigquery.New(projectID, dataset, cfg, opts...)`. Default slow
+  threshold `2s`.
+
 ### Changed
 
 - Startup output is now emitted as structured JSON lines via zap (`internal/startuplog`), always at `info` level so startup configuration and restarts are visible even when `LOG_LEVEL` is `prod`/`warn`/`error`.
 - The routes section logs the sorted routes as a JSON array under `routes` on one line instead of one plain-text line per route.
 - Echo's `⇨ http server started on ...` line is hidden, and incidental plain-text boot notices (missing `.env`, "Registering plugin routes") are removed.
 - `telemetry.Providers.PrintConfiguration` is replaced by `Info()`, and `router.Router.PrintRoutes` by `SortedRoutes(e)` so sub-packages return data and `fastecho` owns startup logging.
+- `NewDB` with a `nil` config now logs JSON through zap instead of gorm's
+  colored text logger. The banner shows `slow threshold` instead of
+  `GORM level`.
+
+### Deprecated
+
+- `fastecho.NewDB`: use `postgres.New`.
 
 ## v0.17.0
 

@@ -14,9 +14,7 @@ if err != nil {
 
 // set up a DB and pass it to handler as you like
 // optionally you can provide a gorm config to customize your gorm instance
-db, err := fastecho.NewDB(&gorm.Config{
-    Logger: newLogger,
-})
+db, err := postgres.New(nil)
 if err != nil {
     log.Fatalf("failed to connect to the database: %s", err)
 }
@@ -58,7 +56,7 @@ if err := fastecho.Run(&config); err != nil {
 - [Health probe endpoints](#health-probe-endpoints)
 - [Environment variables](#environment-variables)
 - [Observability (OpenTelemetry)](#observability-opentelemetry)
-- [Database](#database-optional)
+- [Databases](#databases)
 - [Background workers](#background-workers)
 - [Plugins](#plugins)
 - [Access Echo instance](#access-echo-instance)
@@ -297,9 +295,38 @@ _ = db.Use(tracing.NewPlugin())
 Upgrading from an earlier fastecho version? See [CHANGELOG.md](CHANGELOG.md) for
 the full list of breaking changes and migration steps.
 
-### Database (optional)
+### Databases
 
-Fastecho has an optional postgres DB connection baked into it using `gorm`. We are using `goose` for migrations rather than gorm Automigrate. The migrations are expected to be under `db/migrations` in the root of your folder.
+Fastecho opens `gorm` databases for Postgres and BigQuery. Both constructors set a JSON gorm logger that writes through zap, with `trace_id`, `span_id` and `request_id` from the query's context.
+
+```go
+import (
+    "github.com/ingka-group/fastecho/db"
+    "github.com/ingka-group/fastecho/db/bigquery"
+    "github.com/ingka-group/fastecho/db/postgres"
+)
+
+pg, err := postgres.New(nil)                                   // DB_* env vars
+bq, err := bigquery.New("my-project", "my_dataset", nil)       // dataset may be empty
+pg, err = postgres.New(nil, db.WithSlowThreshold(time.Second))  // with options
+```
+
+- `postgres.New(cfg, opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`, `DB_QUERY_EXEC_MODE`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
+- `bigquery.New(projectID, dataset, cfg, opts...)` needs a project id. With an empty dataset, name tables as `dataset.table`.
+- `cfg` may be `nil`. When `cfg.Logger` is set, fastecho keeps your logger.
+
+Options:
+
+| Option                     | Effect                                                         |
+|----------------------------|----------------------------------------------------------------|
+| `db.WithSlowThreshold(d)`  | Log queries slower than `d` as `slow query`. `0` turns it off. |
+| `db.WithLogger(z)`         | Log through your `*zap.Logger` instead of a new `echozap` one. |
+
+Default slow thresholds: Postgres `200ms`, BigQuery `2s`.
+
+The gorm log level follows the zap level: `debug` logs every query (`query`), `info` and `warn` log slow queries (`slow query`) and errors, `error` logs errors only (`query failed`). `gorm.ErrRecordNotFound` is never logged. Each line has `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes).
+
+`fastecho.NewDB` is deprecated: use `postgres.New`.
 
 ## Background workers
 
