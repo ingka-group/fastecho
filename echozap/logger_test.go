@@ -36,7 +36,7 @@ func TestNew(t *testing.T) {
 		},
 		{
 			name:     "ok: log message PROD level happy path",
-			logLevel: env.ProdLogLevel,
+			logLevel: env.WarnLogLevel,
 		},
 	}
 

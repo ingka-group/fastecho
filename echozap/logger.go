@@ -24,9 +24,11 @@ import (
 // ZapLevel maps the log level to a zapcore.Level
 func ZapLevel(level string) zapcore.Level {
 	switch level {
-	case env.ProdLogLevel:
+	case env.ErrorLogLevel:
+		return zapcore.ErrorLevel
+	case env.WarnLogLevel:
 		return zapcore.WarnLevel
-	case env.TestLogLevel:
+	case env.InfoLogLevel:
 		return zapcore.InfoLevel
 	default:
 		return zapcore.DebugLevel
@@ -40,7 +42,7 @@ func New() (*zap.Logger, error) {
 	level := env.GetLogLevel()
 
 	var config zap.Config
-	if level == env.ProdLogLevel {
+	if level == env.WarnLogLevel || level == env.ErrorLogLevel {
 		config = zap.NewProductionConfig()
 	} else { // TestLogLevel, DevLogLevel
 		config = zap.NewDevelopmentConfig()
