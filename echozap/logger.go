@@ -68,6 +68,8 @@ func newConfig(level string, o Options) zap.Config {
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
 
+	// With tracing on, the error is recorded on the request span, which shows
+	// where the request failed; the stack trace would only add noise.
 	config.DisableStacktrace = o.Tracing
 
 	// Keep every line while debugging; sampling drops repeated messages.
