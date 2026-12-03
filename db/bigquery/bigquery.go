@@ -61,14 +61,14 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 	if t, ok := db.SlowThreshold(gdb); ok {
 		slow = t.String()
 	}
-	if bootLog, logErr := echozap.NewBoot(); logErr == nil {
-		bootLog.Info("startup",
+	if logger, logErr := echozap.NewBoot(); logErr == nil {
+		logger.Info("startup",
 			zap.String("section", "BigQuery configuration"),
 			zap.String("project", projectID),
 			zap.String("dataset", dataset),
 			zap.String("slow_threshold", slow),
 		)
-		_ = bootLog.Sync()
+		_ = logger.Sync()
 	}
 
 	return gdb, nil

@@ -128,10 +128,10 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		slow = t.String()
 	}
 
-	bootLog, _ := echozap.NewBoot()
-	if bootLog != nil {
-		defer func() { _ = bootLog.Sync() }()
-		bootLog.Info("startup",
+	logger, _ := echozap.NewBoot()
+	if logger != nil {
+		defer func() { _ = logger.Sync() }()
+		logger.Info("startup",
 			zap.String("section", "Database configuration"),
 			zap.String("log_level_env", env.GetLogLevel()),
 			zap.String("slow_threshold", slow),
@@ -143,7 +143,7 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	err = migrateDB(sqlDb, bootLog)
+	err = migrateDB(sqlDb, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func (c *dbConfig) buildDSN() string {
 }
 
 // migrateDB migrates the database to the latest version using goose.
-func migrateDB(sqlDB *sql.DB, bootLog *zap.Logger) error {
+func migrateDB(sqlDB *sql.DB, logger *zap.Logger) error {
 	provider, err := goose.NewProvider(
 		goose.DialectPostgres,
 		sqlDB,
@@ -245,8 +245,8 @@ func migrateDB(sqlDB *sql.DB, bootLog *zap.Logger) error {
 			return results[i].Error
 		}
 
-		if bootLog != nil {
-			bootLog.Info("migration applied", zap.String("path", results[i].Source.Path))
+		if logger != nil {
+			logger.Info("migration applied", zap.String("path", results[i].Source.Path))
 		}
 	}
 
