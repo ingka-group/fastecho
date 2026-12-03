@@ -21,10 +21,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 )
-
-var noStacktrace = zap.LevelEnablerFunc(func(zapcore.Level) bool { return false })
 
 type loggerKey struct{}
 type tracerKey struct{}
@@ -76,11 +73,7 @@ func MiddlewareWithConfig(logger *zap.Logger, tracer trace.Tracer, cfg Middlewar
 				)
 			}
 
-			reqLogger := logger.With(Fields(ctx)...)
-			if cfg.SuppressStacktraceOnSampledSpan && trace.SpanContextFromContext(ctx).IsSampled() {
-				reqLogger = reqLogger.WithOptions(zap.AddStacktrace(noStacktrace))
-			}
-			ctx = WithLogger(ctx, reqLogger)
+			ctx = WithLogger(ctx, EnrichLogger(ctx, logger, cfg.SuppressStacktraceOnSampledSpan))
 			if tracer != nil {
 				ctx = WithTracer(ctx, tracer)
 			}

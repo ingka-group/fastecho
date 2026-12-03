@@ -20,7 +20,20 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
+
+var noStacktrace = zap.LevelEnablerFunc(func(zapcore.Level) bool { return false })
+
+// EnrichLogger derives a logger from base with ctx's correlation fields. When
+// suppressStacktraceOnSampled is true and ctx carries a sampled span, stack
+// traces are disabled on the returned logger.
+func EnrichLogger(ctx context.Context, base *zap.Logger, suppressStacktraceOnSampled bool) *zap.Logger {
+	if suppressStacktraceOnSampled && trace.SpanContextFromContext(ctx).IsSampled() {
+		return base.WithOptions(zap.AddStacktrace(noStacktrace), zap.Fields(Fields(ctx)...))
+	}
+	return base.With(Fields(ctx)...)
+}
 
 // Fields returns the correlation fields for ctx, shared by middleware, the
 // recover handler, and worker seeds. They are discrete, indexable log fields
