@@ -67,3 +67,14 @@ func TestSlowThreshold_CallerLogger(t *testing.T) {
 	_, ok := SlowThreshold(gdb)
 	assert.False(t, ok)
 }
+
+func TestOpen_IgnoresNilOption(t *testing.T) {
+	_, err := Open(tests.DummyDialector{}, nil, time.Second, nil, WithLogger(zap.NewNop()))
+	require.NoError(t, err)
+}
+
+func TestSlowThreshold_NilDB(t *testing.T) {
+	d, ok := SlowThreshold(nil)
+	assert.False(t, ok)
+	assert.Zero(t, d)
+}

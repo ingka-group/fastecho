@@ -26,8 +26,9 @@ minor releases may include breaking changes.
 - Echo's `⇨ http server started on ...` line is hidden, and incidental plain-text boot notices (missing `.env`, "Registering plugin routes") are removed.
 - `telemetry.Providers.PrintConfiguration` is replaced by `Info()`, and `router.Router.PrintRoutes` by `SortedRoutes(e)` so sub-packages return data and `fastecho` owns startup logging.
 - `NewDB` with a `nil` config now logs JSON through zap instead of gorm's
-  colored text logger. The banner shows `slow threshold` instead of
-  `GORM level`.
+  colored text logger. In `prod` (`LOG_LEVEL=prod`), slow queries (`>200ms`)
+  now log as `warn` instead of errors only. The banner shows `slow threshold`
+  instead of `GORM level`.
 
 ### Deprecated
 

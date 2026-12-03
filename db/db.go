@@ -24,7 +24,7 @@ import (
 )
 
 type options struct {
-	slowThreshold *time.Duration
+	slowThreshold time.Duration
 	logger        *zap.Logger
 }
 
@@ -33,7 +33,7 @@ type Option func(*options)
 
 // WithSlowThreshold logs queries slower than d as warnings. 0 disables slow-query logging.
 func WithSlowThreshold(d time.Duration) Option {
-	return func(o *options) { o.slowThreshold = &d }
+	return func(o *options) { o.slowThreshold = d }
 }
 
 // WithLogger writes the gorm logs through z instead of a new echozap logger.
@@ -45,9 +45,11 @@ func WithLogger(z *zap.Logger) Option {
 // on zap with defaultSlowThreshold, unless WithSlowThreshold overrides it.
 // Driver packages such as db/postgres and db/bigquery call Open.
 func Open(dialector gorm.Dialector, cfg *gorm.Config, defaultSlowThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
-	o := options{slowThreshold: &defaultSlowThreshold}
+	o := options{slowThreshold: defaultSlowThreshold}
 	for _, opt := range opts {
-		opt(&o)
+		if opt != nil {
+			opt(&o)
+		}
 	}
 
 	c := gorm.Config{}
@@ -63,7 +65,7 @@ func Open(dialector gorm.Dialector, cfg *gorm.Config, defaultSlowThreshold time.
 				return nil, err
 			}
 		}
-		c.Logger = NewLogger(z, *o.slowThreshold)
+		c.Logger = NewLogger(z, o.slowThreshold)
 	}
 
 	return gorm.Open(dialector, &c)
@@ -72,6 +74,9 @@ func Open(dialector gorm.Dialector, cfg *gorm.Config, defaultSlowThreshold time.
 // SlowThreshold returns the slow-query threshold of gdb's logger, and false
 // when gdb does not use the logger from NewLogger.
 func SlowThreshold(gdb *gorm.DB) (time.Duration, bool) {
+	if gdb == nil || gdb.Config == nil {
+		return 0, false
+	}
 	l, ok := gdb.Config.Logger.(*gormLogger)
 	if !ok {
 		return 0, false

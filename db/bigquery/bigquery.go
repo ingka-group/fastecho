@@ -38,6 +38,17 @@ func New(projectID, dataset string, cfg *gorm.Config, opts ...db.Option) (*gorm.
 		return nil, err
 	}
 
+	// gorm.io/driver/bigquery's Ping calls Dataset(dataset).Metadata, which
+	// fails when dataset is empty.
+	if dataset == "" {
+		c := gorm.Config{}
+		if cfg != nil {
+			c = *cfg
+		}
+		c.DisableAutomaticPing = true
+		cfg = &c
+	}
+
 	gdb, err := db.Open(bigquery.Open(d), cfg, DefaultSlowThreshold, opts...)
 	if err != nil {
 		return nil, err

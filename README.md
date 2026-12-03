@@ -324,7 +324,7 @@ Options:
 
 Default slow thresholds: Postgres `200ms`, BigQuery `2s`.
 
-The gorm log level follows the zap level: `debug` logs every query (`query`), `info` and `warn` log slow queries (`slow query`) and errors, `error` logs errors only (`query failed`). `gorm.ErrRecordNotFound` is never logged. Each line has `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes).
+The gorm log level follows the zap level: `debug` logs every query (`query`), `info` and `warn` log slow queries (`slow query`) and errors, `error` logs errors only (`query failed`). `gorm.ErrRecordNotFound` is not logged as an error. Each line has `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes).
 
 `fastecho.NewDB` is deprecated: use `postgres.New`.
 

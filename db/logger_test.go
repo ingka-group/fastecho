@@ -30,6 +30,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"gorm.io/gorm/utils/tests"
 )
 
 func observed(lvl zapcore.Level) (*zap.Logger, *observer.ObservedLogs) {
@@ -80,10 +81,49 @@ func TestLogger_ErrorsButNotRecordNotFound(t *testing.T) {
 	assert.Equal(t, "query failed", logs.All()[0].Message)
 }
 
-func TestLogger_RecordNotFoundNotLoggedAtDebug(t *testing.T) {
+func TestLogger_RecordNotFoundStillLogsSlowQueries(t *testing.T) {
+	z, logs := observed(zapcore.InfoLevel)
+	traceQuery(context.Background(), NewLogger(z, 200*time.Millisecond), 300*time.Millisecond, gorm.ErrRecordNotFound)
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.WarnLevel, logs.All()[0].Level)
+	assert.Equal(t, "slow query", logs.All()[0].Message)
+}
+
+func TestLogger_RecordNotFoundStillLogsAtDebug(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
-	traceQuery(context.Background(), NewLogger(z, time.Millisecond), time.Hour, gorm.ErrRecordNotFound)
-	assert.Zero(t, logs.Len())
+	traceQuery(context.Background(), NewLogger(z, time.Second), time.Millisecond, gorm.ErrRecordNotFound)
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.DebugLevel, logs.All()[0].Level)
+	assert.Equal(t, "query", logs.All()[0].Message)
+}
+
+func TestLogger_LogModeInfoLogsWhenZapAtInfoLevel(t *testing.T) {
+	z, logs := observed(zapcore.InfoLevel)
+	traceQuery(context.Background(), NewLogger(z, time.Second).LogMode(logger.Info), time.Millisecond, nil)
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.InfoLevel, logs.All()[0].Level)
+	assert.Equal(t, "query", logs.All()[0].Message)
+}
+
+func TestLogger_CallerPointsToQueryCallSite(t *testing.T) {
+	z, logs := observed(zapcore.DebugLevel)
+	gdb, err := gorm.Open(tests.DummyDialector{}, &gorm.Config{
+		DryRun:               true,
+		DisableAutomaticPing: true,
+		Logger:               NewLogger(z, time.Second),
+	})
+	require.NoError(t, err)
+	gdb.Exec("SELECT 1")
+	require.Equal(t, 1, logs.Len())
+	caller, _ := logs.All()[0].ContextMap()["caller"].(string)
+	assert.Contains(t, caller, "logger_test.go:")
+	assert.NotContains(t, caller, "db/logger.go:")
+}
+
+func TestLogger_NilZapDoesNotPanic(t *testing.T) {
+	assert.NotPanics(t, func() {
+		traceQuery(context.Background(), NewLogger(nil, time.Millisecond), time.Hour, errors.New("boom"))
+	})
 }
 
 func TestLogger_SilentLogsNothing(t *testing.T) {

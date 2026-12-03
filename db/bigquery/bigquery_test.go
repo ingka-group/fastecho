@@ -19,6 +19,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"gorm.io/gorm"
+
+	"github.com/ingka-group/fastecho/db"
 )
 
 func TestDSN(t *testing.T) {
@@ -32,4 +36,12 @@ func TestDSN(t *testing.T) {
 
 	_, err = dsn("", "my_dataset")
 	assert.Error(t, err)
+}
+
+func TestNew_EmptyDatasetDisablesAutomaticPing(t *testing.T) {
+	cfg := &gorm.Config{}
+	gdb, err := New("my-project", "", cfg, db.WithLogger(zap.NewNop()))
+	require.NoError(t, err)
+	assert.True(t, gdb.Config.DisableAutomaticPing)
+	assert.False(t, cfg.DisableAutomaticPing)
 }

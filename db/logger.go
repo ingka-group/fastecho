@@ -41,6 +41,10 @@ type gormLogger struct {
 // anything higher logs errors only. A slowThreshold of 0 disables slow-query
 // logging.
 func NewLogger(z *zap.Logger, slowThreshold time.Duration) logger.Interface {
+	if z == nil {
+		z = zap.NewNop()
+	}
+
 	level := logger.Error
 	switch {
 	case z.Core().Enabled(zapcore.DebugLevel):
@@ -81,18 +85,18 @@ func (l *gormLogger) Error(ctx context.Context, msg string, args ...any) {
 }
 
 func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	if l.level <= logger.Silent || errors.Is(err, gorm.ErrRecordNotFound) {
+	if l.level <= logger.Silent {
 		return
 	}
 
 	elapsed := time.Since(begin)
-	failed := err != nil
+	failed := err != nil && !errors.Is(err, gorm.ErrRecordNotFound)
 	slow := l.slowThreshold > 0 && elapsed > l.slowThreshold
 
-	fields := func() []zap.Field {
+	fields := func(caller string) []zap.Field {
 		sql, rows := fc()
 		return append(fctx.Fields(ctx),
-			zap.String("caller", utils.FileWithLineNum()),
+			zap.String("caller", caller),
 			zap.Float64("elapsed_ms", float64(elapsed.Nanoseconds())/1e6),
 			zap.Int64("rows", rows),
 			zap.String("sql", truncateSQL(sql)),
@@ -101,10 +105,14 @@ func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (stri
 
 	switch {
 	case failed && l.level >= logger.Error:
-		l.z.Error("query failed", append(fields(), zap.Error(err))...)
+		l.z.Error("query failed", append(fields(utils.FileWithLineNum()), zap.Error(err))...)
 	case slow && l.level >= logger.Warn:
-		l.z.Warn("slow query", fields()...)
+		l.z.Warn("slow query", fields(utils.FileWithLineNum())...)
 	case l.level >= logger.Info:
-		l.z.Debug("query", fields()...)
+		if l.z.Core().Enabled(zapcore.DebugLevel) {
+			l.z.Debug("query", fields(utils.FileWithLineNum())...)
+		} else {
+			l.z.Info("query", fields(utils.FileWithLineNum())...)
+		}
 	}
 }
