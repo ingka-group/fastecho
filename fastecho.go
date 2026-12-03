@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -175,7 +174,7 @@ func newServer(cfg *Config) (*server, error) {
 		cfg = &Config{}
 	}
 
-	banner.PrintToTerminal("\n⚡ fastecho %s: booting\n", version.Get())
+	banner.PrintBoot(version.Get())
 
 	err := s.setup(cfg)
 	if err != nil {
@@ -412,8 +411,6 @@ func (s *server) run(host string, port string) error {
 	// GOTRACEBACK=all without relying on the deployment to set it. Note: this
 	// cannot help on SIGKILL / kernel OOM-kill, where the process dies instantly.
 	debug.SetTraceback("all")
-
-	banner.PrintSection("Server configuration", "Address", net.JoinHostPort(host, port), "Fastecho version", version.Get())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

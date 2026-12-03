@@ -63,6 +63,23 @@ func TestPrintSection_Terminal_AlignedText(t *testing.T) {
 	assert.Equal(t, "\nLog configuration\n  LOG_LEVEL (env)        : info\n", buf.String())
 }
 
+func TestPrintBoot_Terminal(t *testing.T) {
+	buf := setup(t, true)
+	PrintBoot("v0.18.0")
+	assert.Equal(t, "\n⚡ fastecho v0.18.0: booting\n", buf.String())
+}
+
+func TestPrintBoot_NotTerminal_OneJSONLine(t *testing.T) {
+	buf := setup(t, false)
+	PrintBoot("v0.18.0")
+	var got map[string]string
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
+	assert.Equal(t, map[string]string{
+		"level": "info", "ts": "2026-12-03T09:00:00Z", "msg": "startup",
+		"fastecho_version": "v0.18.0",
+	}, got)
+}
+
 func TestPrintToTerminal_OnlyInTerminal(t *testing.T) {
 	buf := setup(t, false)
 	PrintToTerminal("booting %s\n", "x")

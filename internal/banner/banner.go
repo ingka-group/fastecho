@@ -36,6 +36,21 @@ var (
 	nonKeyChars = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
+// PrintBoot prints the boot banner line in a terminal, or one JSON line with
+// the fastecho version outside a terminal.
+func PrintBoot(ver string) {
+	if terminal {
+		fmt.Fprintf(out, "\n⚡ fastecho %s: booting\n", ver)
+		return
+	}
+	writeJSON(map[string]any{
+		"level":            "info",
+		"ts":               now().UTC().Format(time.RFC3339),
+		"msg":              "startup",
+		"fastecho_version": ver,
+	})
+}
+
 // PrintToTerminal prints to stdout only when stdout is a terminal.
 func PrintToTerminal(format string, args ...any) {
 	if terminal {

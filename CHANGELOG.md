@@ -15,8 +15,8 @@ minor releases may include breaking changes.
   terminal the banner stays as before.
 - Outside a terminal the routes section prints the routes as a JSON array on
   one line instead of one plain-text line per route.
-- Echo's `⇨ http server started on ...` line is hidden. A new "Server
-  configuration" section has the address and the fastecho version.
+- Echo's `⇨ http server started on ...` line is hidden. The boot line emits the
+  fastecho version as JSON outside a terminal.
 
 ## v0.17.0
 
