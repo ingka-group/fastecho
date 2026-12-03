@@ -35,8 +35,12 @@ func TestNew(t *testing.T) {
 			logLevel: "",
 		},
 		{
-			name:     "ok: log message PROD level happy path",
-			logLevel: env.WarnLogLevel,
+			name:     "ok: log message WARN level happy path",
+			logLevel: "warn",
+		},
+		{
+			name:     "ok: log message INFO level happy path",
+			logLevel: "info",
 		},
 	}
 
@@ -58,4 +62,25 @@ func TestNew(t *testing.T) {
 			assert.Equal(t, message, logMessage)
 		})
 	}
+}
+
+func TestNewConfig_SameEncodingForEveryLevel(t *testing.T) {
+	for _, lvl := range []string{"debug", "info", "warn", "error"} {
+		cfg := newConfig(lvl, Options{})
+		assert.Equal(t, "json", cfg.Encoding)
+		assert.Equal(t, ZapLevel(lvl), cfg.Level.Level())
+		assert.False(t, cfg.Development)
+	}
+}
+
+func TestNewConfig_TracingDropsStacktrace(t *testing.T) {
+	assert.True(t, newConfig("info", Options{Tracing: true}).DisableStacktrace)
+	assert.False(t, newConfig("info", Options{Tracing: false}).DisableStacktrace)
+}
+
+func TestZapLevel(t *testing.T) {
+	assert.Equal(t, zapcore.DebugLevel, ZapLevel("debug"))
+	assert.Equal(t, zapcore.InfoLevel, ZapLevel("info"))
+	assert.Equal(t, zapcore.WarnLevel, ZapLevel("warn"))
+	assert.Equal(t, zapcore.ErrorLevel, ZapLevel("error"))
 }

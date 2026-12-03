@@ -35,39 +35,35 @@ func ZapLevel(level string) zapcore.Level {
 	}
 }
 
-// New provides a logger with sane defaults for logging to server environments (dev, test, prod)
-// It configures a JSON structured logger that writes info messages to stdout.
-// The level is read from LOG_LEVEL, defaulting to dev when unset or unknown.
+// Options configures the logger built by NewWithOptions.
+type Options struct {
+	// Tracing drops stack traces from error logs, because the trace already
+	// points at the failing span.
+	Tracing bool
+}
+
+// New provides a JSON structured logger that writes to stdout.
+// The level is read from LOG_LEVEL, defaulting to debug when unset or unknown.
 func New() (*zap.Logger, error) {
-	level := env.GetLogLevel()
+	return NewWithOptions(Options{})
+}
 
-	var config zap.Config
-	if level == env.WarnLogLevel || level == env.ErrorLogLevel {
-		config = zap.NewProductionConfig()
-	} else { // TestLogLevel, DevLogLevel
-		config = zap.NewDevelopmentConfig()
+// NewWithOptions is New with Options.
+func NewWithOptions(o Options) (*zap.Logger, error) {
+	return newConfig(env.GetLogLevel(), o).Build()
+}
 
-		// Custom zap.NewDevelopmentConfig settings
-		config.EncoderConfig = zap.NewProductionEncoderConfig()
-		config.Encoding = "json" // Use structure logging
-	}
-
-	// Override log level based on fastecho logic above
+// newConfig builds the same JSON config for every level.
+func newConfig(level string, o Options) zap.Config {
+	config := zap.NewProductionConfig()
 	config.Level = zap.NewAtomicLevelAt(ZapLevel(level))
 
 	// Use lowercase to prevent flakiness in log coloring in common tooling like Loki.
 	config.EncoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
-
-	// Use human-readable timestamp
 	config.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
-
-	// Make sure info level messages are written to stdout in all envs
+	config.EncoderConfig.EncodeCaller = zapcore.FullCallerEncoder
 	config.OutputPaths = []string{"stdout"}
+	config.DisableStacktrace = o.Tracing
 
-	zapLogger, err := config.Build()
-	if err != nil {
-		return nil, err
-	}
-
-	return zapLogger, nil
+	return config
 }
