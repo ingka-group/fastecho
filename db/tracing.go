@@ -101,18 +101,25 @@ func endSpan(tx *gorm.DB) {
 	if !ok {
 		return
 	}
+	tx.InstanceSet(spanKey, nil)
 	defer span.End()
 
 	parentValue, _ := tx.InstanceGet(parentKey)
+	tx.InstanceSet(parentKey, nil)
 	if parent, ok := parentValue.(context.Context); ok {
 		tx.Statement.Context = parent
 	}
 
 	query := explain(tx)
-	operation := strings.ToLower(strings.SplitN(strings.TrimSpace(query), " ", 2)[0])
+	var operation string
+	if fields := strings.Fields(query); len(fields) > 0 {
+		operation = strings.ToLower(fields[0])
+	}
 	attrs := []attribute.KeyValue{
 		attribute.String("db.query.text", query),
-		attribute.String("db.operation.name", operation),
+	}
+	if operation != "" {
+		attrs = append(attrs, attribute.String("db.operation.name", operation))
 	}
 	switch tx.Dialector.Name() {
 	case "postgres":
@@ -122,7 +129,9 @@ func endSpan(tx *gorm.DB) {
 	}
 	if table := tx.Statement.Table; table != "" {
 		attrs = append(attrs, attribute.String("db.collection.name", table))
-		span.SetName(operation + " " + table)
+		if operation != "" {
+			span.SetName(operation + " " + table)
+		}
 	}
 	if tx.Statement.RowsAffected >= 0 {
 		attrs = append(attrs, attribute.Int64("db.rows_affected", tx.Statement.RowsAffected))

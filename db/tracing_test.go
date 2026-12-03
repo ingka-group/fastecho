@@ -293,3 +293,35 @@ type namedDialector struct {
 }
 
 func (d namedDialector) Name() string { return d.name }
+
+func TestTrace_ReusedStatementClearsSpanBetweenQueries(t *testing.T) {
+	rec := recordSpans(t)
+	db := tracedDB(t, postgresLikeDialector{})
+	ctx, parent := requestContext(t)
+
+	var count int64
+	var rows []map[string]any
+	q := db.WithContext(ctx).Table("orders").Where("id = ?", 7)
+	require.NoError(t, q.Count(&count).Error)
+
+	// Reuse the same statement without a trace in context; endSpan must not
+	// restore the previous query's parent context or touch its span.
+	untraced := context.Background()
+	q.Statement.Context = untraced
+	require.NoError(t, q.Find(&rows).Error)
+
+	assert.Equal(t, untraced, q.Statement.Context)
+	assert.Len(t, dbSpans(rec, parent), 1)
+}
+
+func TestTrace_MultilineSQLParsesOperationName(t *testing.T) {
+	rec := recordSpans(t)
+	db := tracedDB(t, postgresLikeDialector{})
+	ctx, parent := requestContext(t)
+
+	require.NoError(t, db.WithContext(ctx).Exec("SELECT\n\tid\nFROM orders").Error)
+
+	spans := dbSpans(rec, parent)
+	require.Len(t, spans, 1)
+	assert.Contains(t, spans[0].Attributes(), attribute.String("db.operation.name", "select"))
+}
