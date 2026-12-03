@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format is based on
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0/) — while on `0.x`,
 minor releases may include breaking changes.
 
+## v0.18.0
+
+### Changed
+
+- Startup output is JSON when stdout is not a terminal (detected with
+  `golang.org/x/term`): each banner section is one line with `"level":"info"`,
+  `"msg":"startup"`, `"section":"<title>"` and its keys in snake case. In a
+  terminal the banner stays as before.
+- Outside a terminal the routes section only prints `count`; the full list is
+  in Swagger.
+- Echo's `⇨ http server started on ...` line is hidden. A new "Server
+  configuration" section has the address and the fastecho version.
+
 ## v0.17.0
 
 ### Added

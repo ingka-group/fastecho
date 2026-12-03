@@ -24,6 +24,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/pkg/errors"
 
+	"github.com/ingka-group/fastecho/internal/banner"
 	"github.com/ingka-group/fastecho/stringutils"
 )
 
@@ -109,7 +110,7 @@ func loadEnvFile(filename string) {
 		err := godotenv.Load(filename)
 		// Don't stop or fail if the .env file doesn't exist.
 		if errors.Is(err, os.ErrNotExist) {
-			fmt.Printf("Loading environment variables. '%s' configuration file doesn't exist. Don't worry, fastecho will read the environment variables.\n", filename)
+			banner.Printf("Loading environment variables. '%s' configuration file doesn't exist. Don't worry, fastecho will read the environment variables.\n", filename)
 		}
 	})
 }

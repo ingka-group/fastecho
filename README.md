@@ -67,6 +67,8 @@ if err := fastecho.Run(&config); err != nil {
 
 We integrated `go.uber.org/zap`
 
+At startup fastecho prints its configuration. In a terminal (e.g. `make run`) this is a readable banner with the full route list. When stdout is not a terminal (Kubernetes, `docker compose` without `tty: true`, `| cat`), each section is one JSON line with `"msg":"startup"` and `"section":"<title>"`, and the routes section only has a `count`. The full route list is in Swagger.
+
 ### Request context
 
 Fastecho injects a request-scoped logger, tracer, and request ID into the request's `context.Context`. Access them via the `fctx` package:

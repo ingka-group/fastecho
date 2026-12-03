@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -28,6 +29,7 @@ import (
 
 	"github.com/ingka-group/fastecho/errs"
 	"github.com/ingka-group/fastecho/health"
+	"github.com/ingka-group/fastecho/internal/banner"
 )
 
 // Router contains all the available routes of the service.
@@ -176,11 +178,15 @@ func (r *Router) PrintRoutes(e *echo.Echo) {
 		}
 		return strings.Compare(a.Method, b.Method)
 	})
-	fmt.Println("\nRoutes configuration")
-	for _, route := range routes {
-		fmt.Printf("  %-6s %s\n", route.Method, route.Path)
+	if !banner.IsTerminal() {
+		banner.Section("Routes configuration", "count", strconv.Itoa(len(routes)))
+		return
 	}
-	fmt.Println()
+	banner.Printf("\nRoutes configuration\n")
+	for _, route := range routes {
+		banner.Printf("  %-6s %s\n", route.Method, route.Path)
+	}
+	banner.Printf("\n")
 }
 
 // serveSwaggerUI serves the swagger UI.

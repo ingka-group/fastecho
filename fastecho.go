@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -174,7 +175,7 @@ func newServer(cfg *Config) (*server, error) {
 		cfg = &Config{}
 	}
 
-	fmt.Printf("\n⚡ fastecho %s: booting\n", version.Get())
+	banner.Printf("\n⚡ fastecho %s: booting\n", version.Get())
 
 	err := s.setup(cfg)
 	if err != nil {
@@ -188,6 +189,7 @@ func newServer(cfg *Config) (*server, error) {
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
+	s.Echo.HidePort = true
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -309,7 +311,7 @@ func (s *server) setupRouter(cfg *Config) error {
 				return errors.New("error registering plugin validation: " + err.Error())
 			}
 		}
-		fmt.Println("Registering plugin routes")
+		banner.Printf("Registering plugin routes\n")
 		if err = plugin.Routes(s.Echo, fastechoRouter); err != nil {
 			return errors.New("error registering plugin routes: " + err.Error())
 		}
@@ -410,6 +412,8 @@ func (s *server) run(host string, port string) error {
 	// GOTRACEBACK=all without relying on the deployment to set it. Note: this
 	// cannot help on SIGKILL / kernel OOM-kill, where the process dies instantly.
 	debug.SetTraceback("all")
+
+	banner.Section("Server configuration", "address", net.JoinHostPort(host, port), "fastecho version", version.Get())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
