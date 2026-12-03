@@ -28,8 +28,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/env"
+	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
 const (
@@ -127,15 +127,11 @@ func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
 	}
 
 	_, gormLevelStr := gormLogLevel(logLevel)
-	if bootLog, logErr := echozap.NewBoot(); logErr == nil {
-		bootLog.Info("startup",
-			zap.String("section", "Database configuration"),
-			zap.String("log_level_env", logLevel),
-			zap.String("gorm_level", gormLevelStr),
-			zap.String("db_query_exec_mode_env", queryExecMode),
-		)
-		_ = bootLog.Sync()
-	}
+	startuplog.Section("Database configuration",
+		zap.String("log_level_env", logLevel),
+		zap.String("gorm_level", gormLevelStr),
+		zap.String("db_query_exec_mode_env", queryExecMode),
+	)
 
 	sqlDb, err := db.DB()
 	if err != nil {

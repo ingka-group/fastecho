@@ -69,17 +69,3 @@ func New() (*zap.Logger, error) {
 
 	return zapLogger, nil
 }
-
-// NewBoot returns a JSON logger at InfoLevel that writes to stdout without
-// caller or stacktrace fields. Use it for boot-time configuration lines so they
-// are always emitted even when LOG_LEVEL is set to warn or error.
-func NewBoot() (*zap.Logger, error) {
-	cfg := zap.NewProductionConfig()
-	cfg.Level = zap.NewAtomicLevelAt(zapcore.InfoLevel)
-	cfg.DisableCaller = true
-	cfg.DisableStacktrace = true
-	cfg.EncoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
-	cfg.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
-	cfg.OutputPaths = []string{"stdout"}
-	return cfg.Build()
-}
