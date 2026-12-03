@@ -163,9 +163,9 @@ type dbConfig struct {
 // gormLogLevel maps a log level string to a gorm logger.LogLevel.
 func gormLogLevel(level string) (logger.LogLevel, string) {
 	switch level {
-	case env.WarnLogLevel, env.ErrorLogLevel:
+	case env.ErrorLogLevel:
 		return logger.Error, "error"
-	case env.InfoLogLevel:
+	case env.InfoLogLevel, env.WarnLogLevel:
 		return logger.Warn, "warn"
 	default:
 		return logger.Info, "info"
