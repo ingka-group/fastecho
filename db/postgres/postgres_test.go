@@ -37,7 +37,7 @@ func TestOpen_EmptyDSNReturnsError(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestDefaultDSN(t *testing.T) {
+func TestDSN(t *testing.T) {
 	t.Setenv(dbHostname, "db.internal")
 	t.Setenv(dbPort, "5433")
 	t.Setenv(dbName, "orders")
@@ -45,9 +45,13 @@ func TestDefaultDSN(t *testing.T) {
 	t.Setenv(dbPassword, "secret")
 	t.Setenv(dbSSLMode, "disable")
 
-	got, err := DefaultDSN()
+	got, err := DSN()
 	require.NoError(t, err)
 	assert.Equal(t, "host=db.internal user=svc password=secret dbname=orders port=5433 sslmode=disable TimeZone=UTC", got)
+
+	got, err = DSN("default_query_exec_mode=cache_describe", "", "  search_path=orders  ")
+	require.NoError(t, err)
+	assert.Equal(t, "host=db.internal user=svc password=secret dbname=orders port=5433 sslmode=disable TimeZone=UTC default_query_exec_mode=cache_describe search_path=orders", got)
 }
 
 func TestOpen_DoesNotRequireDBEnvVars(t *testing.T) {

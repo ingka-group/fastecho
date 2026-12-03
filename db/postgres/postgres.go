@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/pressly/goose/v3"
@@ -79,14 +80,22 @@ var (
 	}
 )
 
-// DefaultDSN builds the Postgres DSN from the DB_* environment variables.
-// Callers can append extra libpq/pgx parameters and pass the result to Open.
-func DefaultDSN() (string, error) {
+// DSN builds the Postgres DSN from the DB_* environment variables and appends
+// any non-empty extra libpq/pgx parameters (for example
+// "default_query_exec_mode=cache_describe"). Pass the result to Open.
+func DSN(extra ...string) (string, error) {
 	dbConf, err := loadConfig()
 	if err != nil {
 		return "", err
 	}
-	return dbConf.buildDSN(), nil
+	parts := make([]string, 0, 1+len(extra))
+	parts = append(parts, dbConf.buildDSN())
+	for _, arg := range extra {
+		if s := strings.TrimSpace(arg); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(parts, " "), nil
 }
 
 // Open opens a gorm database on Postgres using dsn, with fastecho's JSON

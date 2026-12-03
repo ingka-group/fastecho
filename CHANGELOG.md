@@ -15,8 +15,8 @@ minor releases may include breaking changes.
   `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes). Slow queries
   log as `warn`, failed queries as `error`, and with `debug` every query logs.
 - `db/postgres`: `postgres.New(opts...)` (configured by the same `DB_*` env
-  vars as `NewDB`), `postgres.Open(dsn, opts...)`, and `postgres.DefaultDSN()`.
-  Default slow threshold `200ms`.
+  vars as `NewDB`), `postgres.Open(dsn, opts...)`, and
+  `postgres.DSN(extra...)`. Default slow threshold `200ms`.
 - `db/bigquery`: `bigquery.New(projectID, dataset, opts...)` and
   `bigquery.Open(dsn, opts...)`. Default slow threshold `2s`.
 
@@ -37,8 +37,8 @@ minor releases may include breaking changes.
 
 ### Removed
 
-- `DB_QUERY_EXEC_MODE`: append `default_query_exec_mode=<mode>` to
-  `postgres.DefaultDSN()` and pass it to `postgres.Open`.
+- `DB_QUERY_EXEC_MODE`: pass `"default_query_exec_mode=<mode>"` to
+  `postgres.DSN` and open with `postgres.Open`.
 
 ## v0.17.0
 
