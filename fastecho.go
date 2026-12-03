@@ -121,7 +121,7 @@ func Run(cfg *Config) error {
 		return err
 	}
 
-	s.logBoot(
+	s.bootLogger.Info("startup",
 		zap.String("section", "Routes configuration"),
 		zap.Strings("routes", s.Router.SortedRoutes(s.Echo)),
 	)
@@ -196,7 +196,7 @@ func (s *server) setup(cfg *Config) (err error) {
 		return err
 	}
 	s.bootLogger = bootLogger
-	s.logBoot(zap.String("fastecho_version", version.Get()))
+	s.bootLogger.Info("startup", zap.String("fastecho_version", version.Get()))
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -249,7 +249,7 @@ func (s *server) setupLogger() error {
 	}
 	s.Logger = logger
 
-	s.logBoot(
+	s.bootLogger.Info("startup",
 		zap.String("section", "Log configuration"),
 		zap.String("log_level_env", logLevel),
 		zap.String("echozap_level", s.Logger.Level().String()),
@@ -310,13 +310,7 @@ func (s *server) logTelemetryConfig(info telemetry.Info) {
 			zap.String("metrics_otlp_endpoint", info.MetricsOTLPEndpoint),
 		)
 	}
-	s.logBoot(fields...)
-}
-
-func (s *server) logBoot(fields ...zap.Field) {
-	if s.bootLogger != nil {
-		s.bootLogger.Info("startup", fields...)
-	}
+	s.bootLogger.Info("startup", fields...)
 }
 
 // setupRouter builds the router and validator, then registers caller and plugin
