@@ -39,8 +39,8 @@ const (
 )
 
 var (
-	logLevels       = []string{DebugLogLevel, InfoLogLevel, WarnLogLevel, ErrorLogLevel}
-	legacyLogLevels = map[string]string{
+	logLevels           = []string{DebugLogLevel, InfoLogLevel, WarnLogLevel, ErrorLogLevel}
+	deprecatedLogLevels = map[string]string{
 		DevLogLevel:  DebugLogLevel,
 		TestLogLevel: InfoLogLevel,
 		ProdLogLevel: WarnLogLevel,
@@ -66,7 +66,7 @@ func GetLogLevel() string {
 	if slices.Contains(logLevels, level) {
 		return level
 	}
-	if mapped, ok := legacyLogLevels[level]; ok {
+	if mapped, ok := deprecatedLogLevels[level]; ok {
 		fmt.Printf("%s=%q is deprecated, use %q\n", LogLevel, raw, mapped)
 		return mapped
 	}
