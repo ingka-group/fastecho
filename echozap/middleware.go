@@ -90,6 +90,9 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			default:
 				lvl, msg = zapcore.DebugLevel, "Success"
 			}
+			// Prefer the fctx request logger (carries correlation fields and
+			// span-based stack-trace policy), falling back to log when this
+			// middleware is used standalone or the request context was replaced.
 			reqCtx := req.Context()
 			reqLog, fromCtx := fctx.LoggerFrom(reqCtx)
 			if !fromCtx {
