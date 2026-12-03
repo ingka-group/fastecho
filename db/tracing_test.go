@@ -119,7 +119,7 @@ func tracedDB(t *testing.T, dialector gorm.Dialector) *gorm.DB {
 
 func requestContext(t *testing.T) (context.Context, trace.Span) {
 	t.Helper()
-	ctx, span := otel.Tracer("test").Start(context.Background(), "GET /forecasts")
+	ctx, span := otel.Tracer("test").Start(context.Background(), "GET /orders")
 	t.Cleanup(func() { span.End() })
 
 	return ctx, span
@@ -154,13 +154,13 @@ func TestTrace_SpanIsChildOfRequestSpan(t *testing.T) {
 	ctx, parent := requestContext(t)
 
 	var rows []map[string]any
-	require.NoError(t, db.WithContext(ctx).Table("forecasts").Where("id = ?", 7).Find(&rows).Error)
+	require.NoError(t, db.WithContext(ctx).Table("orders").Where("id = ?", 7).Find(&rows).Error)
 
 	spans := dbSpans(rec, parent)
 	require.Len(t, spans, 1)
 	assert.Equal(t, parent.SpanContext().SpanID(), spans[0].Parent().SpanID())
-	assert.Equal(t, "select forecasts", spans[0].Name())
-	assert.Equal(t, "SELECT * FROM forecasts WHERE id = 7", queryText(t, spans[0]))
+	assert.Equal(t, "select orders", spans[0].Name())
+	assert.Equal(t, "SELECT * FROM orders WHERE id = 7", queryText(t, spans[0]))
 }
 
 func TestTrace_QueryOutsideTraceCreatesNoSpan(t *testing.T) {
@@ -168,8 +168,8 @@ func TestTrace_QueryOutsideTraceCreatesNoSpan(t *testing.T) {
 	db := tracedDB(t, postgresLikeDialector{})
 
 	var rows []map[string]any
-	require.NoError(t, db.WithContext(context.Background()).Table("forecasts").Find(&rows).Error)
-	require.NoError(t, db.Table("forecasts").Find(&rows).Error)
+	require.NoError(t, db.WithContext(context.Background()).Table("orders").Find(&rows).Error)
+	require.NoError(t, db.Table("orders").Find(&rows).Error)
 
 	assert.Empty(t, rec.Ended())
 }
@@ -181,7 +181,7 @@ func TestTrace_TransactionKeepsParent(t *testing.T) {
 
 	var rows []map[string]any
 	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		return tx.Table("plans").Where("id = ?", 1).Find(&rows).Error
+		return tx.Table("users").Where("id = ?", 1).Find(&rows).Error
 	})
 	require.NoError(t, err)
 
@@ -197,7 +197,7 @@ func TestTrace_ReusedStatementKeepsParent(t *testing.T) {
 
 	var count int64
 	var rows []map[string]any
-	q := db.WithContext(ctx).Table("forecasts").Where("id = ?", 7)
+	q := db.WithContext(ctx).Table("orders").Where("id = ?", 7)
 	require.NoError(t, q.Count(&count).Error)
 	require.NoError(t, q.Find(&rows).Error)
 
@@ -216,14 +216,14 @@ func TestTrace_LargeInsertExplainsOnlyTheKeptPart(t *testing.T) {
 
 	rows := make([]map[string]any, 5000)
 	for i := range rows {
-		rows[i] = map[string]any{"date": "2026-11-20", "business_unit": "store-1", "flow_code": "FC", "mu_volume": 1.5}
+		rows[i] = map[string]any{"created_at": "2026-01-01", "user_id": 42, "kind": "click", "value": 1.5}
 	}
-	require.NoError(t, db.WithContext(ctx).Table("surface_area").Create(&rows).Error)
+	require.NoError(t, db.WithContext(ctx).Table("events").Create(&rows).Error)
 
 	spans := dbSpans(rec, parent)
 	require.Len(t, spans, 1)
 	query := queryText(t, spans[0])
-	assert.True(t, strings.HasPrefix(query, "INSERT INTO surface_area"), query)
+	assert.True(t, strings.HasPrefix(query, "INSERT INTO events"), query)
 	assert.LessOrEqual(t, len(query), 2048)
 	require.Len(t, varCounts, 1)
 	assert.Less(t, varCounts[0], 2048, "Explain formatted values that the cut throws away")
@@ -249,7 +249,7 @@ func TestTruncateSQL_ShortQueryUnchanged(t *testing.T) {
 }
 
 func TestTruncateSQL_LongQueryCutAt2048Bytes(t *testing.T) {
-	in := "INSERT INTO surface_area VALUES " + strings.Repeat("('2026-11-20',1,'DE','A','FC',1.5,2.5),", 5000)
+	in := "INSERT INTO events VALUES " + strings.Repeat("('2026-01-01',1,'a','b','c',1.5,2.5),", 5000)
 
 	out := truncateSQL(in)
 
@@ -278,7 +278,7 @@ func TestTrace_SetsDBSystemName(t *testing.T) {
 			ctx, parent := requestContext(t)
 
 			var rows []map[string]any
-			require.NoError(t, db.WithContext(ctx).Table("forecasts").Find(&rows).Error)
+			require.NoError(t, db.WithContext(ctx).Table("orders").Find(&rows).Error)
 
 			spans := dbSpans(rec, parent)
 			require.Len(t, spans, 1)

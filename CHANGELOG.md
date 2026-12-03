@@ -24,6 +24,8 @@ minor releases may include breaking changes.
   span, with the SQL and its values (cut to 2048 bytes) and `db.system.name`.
   Turn off with `db.WithTracing(false)`. `NewDB` does not trace, so callers
   with their own tracing callbacks keep one span per query.
+  If you also register `gorm.io/plugin/opentelemetry` (or your own tracing
+  callbacks), pass `db.WithTracing(false)` or you get two spans per query.
 
 ### Changed
 

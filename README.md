@@ -280,7 +280,7 @@ client := telemetry.WrapClient(&http.Client{Timeout: 5 * time.Second})
 resp, err := client.Do(req.WithContext(ctx))
 ```
 
-Database tracing: `postgres.New` and `bigquery.New` add one span per query, with the SQL and its values inlined (cut to 2048 bytes) and `db.system.name` set to `postgresql` or `bigquery`. A query only gets a span when its context already holds one. Turn it off with `db.WithTracing(false)`. The deprecated `fastecho.NewDB` does not trace.
+Database tracing: `postgres.New` and `bigquery.New` add one span per query, with the SQL and its values inlined (cut to 2048 bytes) and `db.system.name` set to `postgresql` or `bigquery`. A query only gets a span when its context already holds one. Turn it off with `db.WithTracing(false)`. The deprecated `fastecho.NewDB` does not trace. If you also register `gorm.io/plugin/opentelemetry` (or your own tracing callbacks), pass `db.WithTracing(false)` or you get two spans per query.
 
 **Important:** Always pass context to GORM queries (`db.WithContext(ctx).Find(...)`) so DB spans attach to the request trace.
 
