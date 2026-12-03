@@ -23,9 +23,15 @@ import (
 
 // NewDB creates a new *gorm.DB configured through the DB_* environment
 // variables. It also runs any goose migrations found under db/migrations
-// before returning.
+// before returning. It does not trace queries.
 //
 // Deprecated: use postgres.New.
 func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
-	return postgres.New(db.WithGormConfig(cfg))
+	return postgres.New(append([]db.Option{db.WithGormConfig(cfg)}, newDBOptions()...)...)
+}
+
+// newDBOptions keeps NewDB without spans, so callers that add their own
+// tracing callbacks do not get two spans per query.
+func newDBOptions() []db.Option {
+	return []db.Option{db.WithTracing(false)}
 }

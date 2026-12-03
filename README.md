@@ -245,7 +245,7 @@ Full env reference: [OpenTelemetry SDK environment variables](https://openteleme
 | Layer                 | How                                   | Effort              |
 |-----------------------|---------------------------------------|---------------------|
 | HTTP requests         | Automatic via middleware              | Zero config         |
-| Database (GORM)       | `gorm.io/plugin/opentelemetry`        | Add plugin yourself |
+| Database (GORM)       | `postgres.New` / `bigquery.New`       | Zero config         |
 | Service functions     | `telemetry.StartSpan(ctx)`            | 2 lines             |
 | Functions without ctx | `telemetry.SpanFunc(ctx, name, fn)`   | 3 lines             |
 | Outbound HTTP         | `telemetry.WrapClient(c)`             | Wrap your client    |
@@ -280,13 +280,7 @@ client := telemetry.WrapClient(&http.Client{Timeout: 5 * time.Second})
 resp, err := client.Do(req.WithContext(ctx))
 ```
 
-For database tracing, add `gorm.io/plugin/opentelemetry` to your project:
-
-```go
-import "gorm.io/plugin/opentelemetry/tracing"
-
-_ = db.Use(tracing.NewPlugin())
-```
+Database tracing: `postgres.New` and `bigquery.New` add one span per query, with the SQL and its values inlined (cut to 2048 bytes) and `db.system.name` set to `postgresql` or `bigquery`. A query only gets a span when its context already holds one. Turn it off with `db.WithTracing(false)`. The deprecated `fastecho.NewDB` does not trace.
 
 **Important:** Always pass context to GORM queries (`db.WithContext(ctx).Find(...)`) so DB spans attach to the request trace.
 
@@ -325,6 +319,7 @@ Options:
 | `db.WithLogSlowQueries(d)`   | Log queries slower than `d` as `slow query`. `0` turns it off.              |
 | `db.WithLogger(z)`           | Log through your `*zap.Logger` instead of a new `echozap` one.              |
 | `db.WithGormConfig(cfg)`     | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
+| `db.WithTracing(false)`      | Turn off the span per query (on by default).                                |
 
 Default slow-query thresholds: Postgres `200ms`, BigQuery `2s`.
 

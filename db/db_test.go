@@ -84,3 +84,20 @@ func TestSlowQueryThreshold_NilDB(t *testing.T) {
 	assert.False(t, ok)
 	assert.Zero(t, d)
 }
+func TestOpen_TracesByDefault(t *testing.T) {
+	rec := recordSpans(t)
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{DryRun: true, DisableAutomaticPing: true}), WithLogger(zap.NewNop()))
+	require.NoError(t, err)
+	ctx, parent := requestContext(t)
+	gdb.WithContext(ctx).Exec("SELECT 1")
+	assert.Len(t, dbSpans(rec, parent), 1)
+}
+
+func TestOpen_WithTracingFalse(t *testing.T) {
+	rec := recordSpans(t)
+	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{DryRun: true, DisableAutomaticPing: true}), WithLogger(zap.NewNop()), WithTracing(false))
+	require.NoError(t, err)
+	ctx, parent := requestContext(t)
+	gdb.WithContext(ctx).Exec("SELECT 1")
+	assert.Empty(t, dbSpans(rec, parent))
+}

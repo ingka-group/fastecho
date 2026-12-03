@@ -27,6 +27,7 @@ type options struct {
 	slowQueryThreshold time.Duration
 	logger             *zap.Logger
 	gormConfig         *gorm.Config
+	tracing            bool
 }
 
 // Option changes how Open sets up the database.
@@ -48,12 +49,19 @@ func WithGormConfig(cfg *gorm.Config) Option {
 	return func(o *options) { o.gormConfig = cfg }
 }
 
+// WithTracing turns the OpenTelemetry span per query on or off. It is on by default.
+func WithTracing(enabled bool) Option {
+	return func(o *options) { o.tracing = enabled }
+}
+
 // Open opens a gorm database. When no custom gorm logger is provided via
 // WithGormConfig, it sets a JSON logger on zap with defaultSlowQueryThreshold,
 // unless WithLogSlowQueries overrides it.
+// Each query whose context holds a span gets a child span, unless
+// WithTracing(false) is given.
 // Driver packages such as db/postgres and db/bigquery call Open.
 func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
-	o := options{slowQueryThreshold: defaultSlowQueryThreshold}
+	o := options{slowQueryThreshold: defaultSlowQueryThreshold, tracing: true}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&o)
@@ -76,7 +84,18 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 		c.Logger = newLogger(z, o.slowQueryThreshold)
 	}
 
-	return gorm.Open(dialector, &c)
+	gdb, err := gorm.Open(dialector, &c)
+	if err != nil {
+		return nil, err
+	}
+
+	if o.tracing {
+		if err := registerTracing(gdb); err != nil {
+			return nil, err
+		}
+	}
+
+	return gdb, nil
 }
 
 // SlowQueryThreshold returns the slow-query threshold of gdb's logger, and

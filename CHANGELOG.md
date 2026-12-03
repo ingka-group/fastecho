@@ -19,6 +19,11 @@ minor releases may include breaking changes.
   `postgres.DSN(extra...)`. Default slow-query threshold `200ms`.
 - `db/bigquery`: `bigquery.New(projectID, dataset, opts...)` and
   `bigquery.Open(dsn, opts...)`. Default slow-query threshold `2s`.
+- DB query spans: `postgres.New`, `postgres.Open`, `bigquery.New`, and
+  `bigquery.Open` add an OpenTelemetry span per query whose context holds a
+  span, with the SQL and its values (cut to 2048 bytes) and `db.system.name`.
+  Turn off with `db.WithTracing(false)`. `NewDB` does not trace, so callers
+  with their own tracing callbacks keep one span per query.
 
 ### Changed
 
