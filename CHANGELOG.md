@@ -10,7 +10,7 @@ minor releases may include breaking changes.
 ### Added
 
 - `db` package: `db.Open` with the options `db.WithSlowQueryThreshold`,
-  `db.WithMaxQueryBytes`, `db.WithLogger`, and `db.WithGormConfig`, and
+  `db.WithMaxLoggedSQLBytes`, `db.WithLogger`, and `db.WithGormConfig`, and
   `db.NewLogger`, a gorm logger that writes JSON through zap with `trace_id`,
   `span_id`, `request_id`, `caller`, `elapsed_ms`, `rows` and `sql` (cut to
   2048 bytes by default). Slow queries log as `warn`, failed queries as

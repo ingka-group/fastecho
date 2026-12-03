@@ -158,7 +158,7 @@ func TestLogger_TruncatesLongSQL(t *testing.T) {
 
 func TestTruncateSQL_KeepsValidUTF8(t *testing.T) {
 	q := strings.Repeat("é", 2000) // 4000 bytes
-	got := truncateSQL(q, DefaultMaxQueryBytes)
-	assert.LessOrEqual(t, len(got), DefaultMaxQueryBytes)
+	got := truncateSQL(q, DefaultMaxLoggedSQLBytes)
+	assert.LessOrEqual(t, len(got), DefaultMaxLoggedSQLBytes)
 	assert.True(t, utf8.ValidString(got))
 }

@@ -25,7 +25,7 @@ import (
 
 type options struct {
 	slowQueryThreshold time.Duration
-	maxQueryBytes      int
+	maxLoggedSQLBytes  int
 	logger             *zap.Logger
 	gormConfig         *gorm.Config
 }
@@ -38,10 +38,12 @@ func WithSlowQueryThreshold(d time.Duration) Option {
 	return func(o *options) { o.slowQueryThreshold = d }
 }
 
-// WithMaxQueryBytes limits logged SQL to n bytes (UTF-8 safe). Values <= 0
-// disable truncation. Defaults to DefaultMaxQueryBytes (2048).
-func WithMaxQueryBytes(n int) Option {
-	return func(o *options) { o.maxQueryBytes = n }
+// WithMaxLoggedSQLBytes limits recorded SQL (in logs and spans) to n bytes
+// (UTF-8 safe). Values <= 0 disable truncation. Defaults to
+// DefaultMaxLoggedSQLBytes (2048), matching Tempo's 2048-byte per-attribute
+// limit.
+func WithMaxLoggedSQLBytes(n int) Option {
+	return func(o *options) { o.maxLoggedSQLBytes = n }
 }
 
 // WithLogger writes the gorm logs through z instead of a new echozap logger.
@@ -62,7 +64,7 @@ func WithGormConfig(cfg *gorm.Config) Option {
 func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
 	o := options{
 		slowQueryThreshold: defaultSlowQueryThreshold,
-		maxQueryBytes:      DefaultMaxQueryBytes,
+		maxLoggedSQLBytes:  DefaultMaxLoggedSQLBytes,
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -83,7 +85,7 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 				return nil, err
 			}
 		}
-		c.Logger = newLogger(z, o.slowQueryThreshold, o.maxQueryBytes)
+		c.Logger = newLogger(z, o.slowQueryThreshold, o.maxLoggedSQLBytes)
 	}
 
 	return gorm.Open(dialector, &c)

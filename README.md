@@ -320,12 +320,12 @@ pg, err = postgres.New(db.WithSlowQueryThreshold(time.Second)) // with options
 
 Options:
 
-| Option                          | Effect                                                                      |
-|---------------------------------|-----------------------------------------------------------------------------|
-| `db.WithSlowQueryThreshold(d)`  | Log queries slower than `d` as `slow query`. `0` turns it off.              |
-| `db.WithMaxQueryBytes(n)`       | Cut logged SQL to `n` bytes (default `2048`). `0` disables truncation.      |
-| `db.WithLogger(z)`              | Log through your `*zap.Logger` instead of a new `echozap` one.              |
-| `db.WithGormConfig(cfg)`        | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
+| Option                           | Effect                                                                               |
+|----------------------------------|--------------------------------------------------------------------------------------|
+| `db.WithSlowQueryThreshold(d)`   | Log queries slower than `d` as `slow query`. `0` turns it off.                       |
+| `db.WithMaxLoggedSQLBytes(n)`    | Cut recorded SQL to `n` bytes (default `2048`, Tempo's attribute limit). `0` turns it off. |
+| `db.WithLogger(z)`               | Log through your `*zap.Logger` instead of a new `echozap` one.                       |
+| `db.WithGormConfig(cfg)`         | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.           |
 
 Default slow-query thresholds: Postgres `200ms`, BigQuery `2s`.
 

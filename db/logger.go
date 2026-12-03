@@ -33,7 +33,7 @@ import (
 type gormLogger struct {
 	z                  *zap.Logger
 	slowQueryThreshold time.Duration
-	maxQueryBytes      int
+	maxLoggedSQLBytes  int
 	level              logger.LogLevel
 }
 
@@ -42,10 +42,10 @@ type gormLogger struct {
 // anything higher logs errors only. A slowQueryThreshold of 0 disables
 // slow-query logging.
 func NewLogger(z *zap.Logger, slowQueryThreshold time.Duration) logger.Interface {
-	return newLogger(z, slowQueryThreshold, DefaultMaxQueryBytes)
+	return newLogger(z, slowQueryThreshold, DefaultMaxLoggedSQLBytes)
 }
 
-func newLogger(z *zap.Logger, slowQueryThreshold time.Duration, maxQueryBytes int) logger.Interface {
+func newLogger(z *zap.Logger, slowQueryThreshold time.Duration, maxLoggedSQLBytes int) logger.Interface {
 	if z == nil {
 		z = zap.NewNop()
 	}
@@ -61,7 +61,7 @@ func newLogger(z *zap.Logger, slowQueryThreshold time.Duration, maxQueryBytes in
 	return &gormLogger{
 		z:                  z.WithOptions(zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel+1)),
 		slowQueryThreshold: slowQueryThreshold,
-		maxQueryBytes:      maxQueryBytes,
+		maxLoggedSQLBytes:  maxLoggedSQLBytes,
 		level:              level,
 	}
 }
@@ -105,7 +105,7 @@ func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (stri
 			zap.String("caller", caller),
 			zap.Float64("elapsed_ms", float64(elapsed.Nanoseconds())/1e6),
 			zap.Int64("rows", rows),
-			zap.String("sql", truncateSQL(sql, l.maxQueryBytes)),
+			zap.String("sql", truncateSQL(sql, l.maxLoggedSQLBytes)),
 		)
 	}
 
