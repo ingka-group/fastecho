@@ -22,7 +22,6 @@ import (
 	"io"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -45,17 +44,23 @@ func PrintToTerminal(format string, args ...any) {
 }
 
 // PrintList prints a titled list on stdout. In a terminal it prints every
-// item; otherwise it prints one JSON line with only the count, to keep logs short.
-func PrintList(title string, items []string) {
-	if !terminal {
-		PrintSection(title, "count", strconv.Itoa(len(items)))
+// item; otherwise it prints one JSON line with the items as an array under key.
+func PrintList(title, key string, items []string) {
+	if terminal {
+		fmt.Fprintf(out, "\n%s\n", title)
+		for _, item := range items {
+			fmt.Fprintf(out, "  %s\n", item)
+		}
+		fmt.Fprintln(out)
 		return
 	}
-	fmt.Fprintf(out, "\n%s\n", title)
-	for _, item := range items {
-		fmt.Fprintf(out, "  %s\n", item)
+
+	if items == nil {
+		items = []string{}
 	}
-	fmt.Fprintln(out)
+	line := newStartupLine(title)
+	line[safeKey(line, key)] = items
+	_ = json.NewEncoder(out).Encode(line)
 }
 
 // PrintSection prints a titled key/value block on stdout. kvs alternate key, value.
@@ -69,18 +74,26 @@ func PrintSection(title string, kvs ...string) {
 		return
 	}
 
-	line := map[string]string{
+	line := newStartupLine(title)
+	for i := 0; i+1 < len(kvs); i += 2 {
+		line[safeKey(line, kvs[i])] = kvs[i+1]
+	}
+	_ = json.NewEncoder(out).Encode(line)
+}
+
+func newStartupLine(title string) map[string]any {
+	return map[string]any{
 		"level":   "info",
 		"ts":      now().UTC().Format(time.RFC3339),
 		"msg":     "startup",
 		"section": title,
 	}
-	for i := 0; i+1 < len(kvs); i += 2 {
-		key := strings.Trim(nonKeyChars.ReplaceAllString(strings.ToLower(kvs[i]), "_"), "_")
-		if _, taken := line[key]; taken {
-			key = "field_" + key
-		}
-		line[key] = kvs[i+1]
+}
+
+func safeKey(line map[string]any, raw string) string {
+	key := strings.Trim(nonKeyChars.ReplaceAllString(strings.ToLower(raw), "_"), "_")
+	if _, taken := line[key]; taken {
+		return "field_" + key
 	}
-	_ = json.NewEncoder(out).Encode(line)
+	return key
 }

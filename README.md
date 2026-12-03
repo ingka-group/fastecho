@@ -67,7 +67,7 @@ if err := fastecho.Run(&config); err != nil {
 
 We integrated `go.uber.org/zap`
 
-At startup fastecho prints its configuration. In a terminal (e.g. `make run`) this is a readable banner with the full route list. When stdout is not a terminal (Kubernetes, `docker compose` without `tty: true`, `| cat`), each section is one JSON line with `"msg":"startup"` and `"section":"<title>"`, and the routes section only has a `count`. The full route list is in Swagger.
+At startup fastecho prints its configuration. In a terminal (e.g. `make run`) this is a readable banner with the route list. When stdout is not a terminal (Kubernetes, `docker compose` without `tty: true`, `| cat`), each section is one JSON line with `"msg":"startup"` and `"section":"<title>"`, and the routes section carries the routes as a JSON array.
 
 ### Request context
 

@@ -16,24 +16,27 @@ package router
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ingka-group/fastecho/internal/banner"
 )
 
-func TestPrintRoutes_NotTerminal_PrintsCount(t *testing.T) {
+func TestPrintRoutes_NotTerminal_PrintsJSONArray(t *testing.T) {
 	var buf bytes.Buffer
 	banner.SetForTest(t, &buf, false)
 	e := echo.New()
-	e.GET("/a", nil)
 	e.POST("/b", nil)
+	e.GET("/a", nil)
 	(&Router{}).PrintRoutes(e)
-	assert.Contains(t, buf.String(), `"section":"Routes configuration"`)
-	assert.Contains(t, buf.String(), `"count":"2"`)
-	assert.NotContains(t, buf.String(), "/a")
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
+	assert.Equal(t, "Routes configuration", got["section"])
+	assert.Equal(t, []any{"GET    /a", "POST   /b"}, got["routes"])
 }
 
 func TestPrintRoutes_Terminal_PrintsSortedList(t *testing.T) {

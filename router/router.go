@@ -182,7 +182,7 @@ func (r *Router) PrintRoutes(e *echo.Echo) {
 	for i, route := range routes {
 		items[i] = fmt.Sprintf("%-6s %s", route.Method, route.Path)
 	}
-	banner.PrintList("Routes configuration", items)
+	banner.PrintList("Routes configuration", "routes", items)
 }
 
 // serveSwaggerUI serves the swagger UI.

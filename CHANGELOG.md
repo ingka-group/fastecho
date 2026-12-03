@@ -13,8 +13,8 @@ minor releases may include breaking changes.
   `golang.org/x/term`): each banner section is one line with `"level":"info"`,
   `"msg":"startup"`, `"section":"<title>"` and its keys in snake case. In a
   terminal the banner stays as before.
-- Outside a terminal the routes section only prints `count`; the full list is
-  in Swagger.
+- Outside a terminal the routes section prints the routes as a JSON array on
+  one line instead of one plain-text line per route.
 - Echo's `⇨ http server started on ...` line is hidden. A new "Server
   configuration" section has the address and the fastecho version.
 

@@ -69,16 +69,26 @@ func TestPrintToTerminal_OnlyInTerminal(t *testing.T) {
 
 func TestPrintList_Terminal_PrintsItems(t *testing.T) {
 	buf := setup(t, true)
-	PrintList("Routes configuration", []string{"GET    /a", "POST   /b"})
+	PrintList("Routes configuration", "routes", []string{"GET    /a", "POST   /b"})
 	assert.Equal(t, "\nRoutes configuration\n  GET    /a\n  POST   /b\n\n", buf.String())
 }
 
-func TestPrintList_NotTerminal_PrintsCount(t *testing.T) {
+func TestPrintList_NotTerminal_PrintsJSONArray(t *testing.T) {
 	buf := setup(t, false)
-	PrintList("Routes configuration", []string{"GET    /a", "POST   /b"})
-	var got map[string]string
+	PrintList("Routes configuration", "routes", []string{"GET    /a", "POST   /b"})
+	var got map[string]any
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
+	assert.Equal(t, "info", got["level"])
+	assert.Equal(t, "2026-12-03T09:00:00Z", got["ts"])
+	assert.Equal(t, "startup", got["msg"])
 	assert.Equal(t, "Routes configuration", got["section"])
-	assert.Equal(t, "2", got["count"])
-	assert.NotContains(t, buf.String(), "/a")
+	assert.Equal(t, []any{"GET    /a", "POST   /b"}, got["routes"])
+}
+
+func TestPrintList_NotTerminal_NilSliceIsEmptyArray(t *testing.T) {
+	buf := setup(t, false)
+	PrintList("Routes configuration", "routes", nil)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
+	assert.Equal(t, []any{}, got["routes"])
 }
