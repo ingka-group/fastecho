@@ -27,11 +27,5 @@ import (
 //
 // Deprecated: use postgres.New.
 func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
-	return postgres.New(append([]db.Option{db.WithGormConfig(cfg)}, newDBOptions()...)...)
-}
-
-// newDBOptions keeps NewDB without spans, so callers that add their own
-// tracing callbacks do not get two spans per query.
-func newDBOptions() []db.Option {
-	return []db.Option{db.WithTracing(false)}
+	return postgres.New(db.WithGormConfig(cfg), db.WithTracing(false))
 }
