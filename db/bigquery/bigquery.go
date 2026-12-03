@@ -27,7 +27,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/ingka-group/fastecho/db"
-	"github.com/ingka-group/fastecho/echozap"
+	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
 // DefaultSlowQueryThreshold is the slow-query threshold when no db.WithSlowQueryThreshold is given.
@@ -61,15 +61,11 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 	if t, ok := db.SlowQueryThreshold(gdb); ok {
 		slow = t.String()
 	}
-	if bootLogger, logErr := echozap.NewBoot(); logErr == nil {
-		bootLogger.Info("startup",
-			zap.String("section", "BigQuery configuration"),
-			zap.String("project", projectID),
-			zap.String("dataset", dataset),
-			zap.String("slow_query_threshold", slow),
-		)
-		_ = bootLogger.Sync()
-	}
+	startuplog.Section("BigQuery configuration",
+		zap.String("project", projectID),
+		zap.String("dataset", dataset),
+		zap.String("slow_query_threshold", slow),
+	)
 
 	return gdb, nil
 }

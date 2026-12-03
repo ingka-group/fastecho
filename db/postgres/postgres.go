@@ -31,8 +31,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/ingka-group/fastecho/db"
-	"github.com/ingka-group/fastecho/echozap"
 	"github.com/ingka-group/fastecho/env"
+	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
 // DefaultSlowQueryThreshold is the slow-query threshold when no db.WithSlowQueryThreshold is given.
@@ -128,10 +128,10 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		slow = t.String()
 	}
 
-	bootLogger, _ := echozap.NewBoot()
-	if bootLogger != nil {
-		defer func() { _ = bootLogger.Sync() }()
-		bootLogger.Info("startup",
+	startupLogger, _ := startuplog.New()
+	if startupLogger != nil {
+		defer func() { _ = startupLogger.Sync() }()
+		startupLogger.Info("startup",
 			zap.String("section", "Database configuration"),
 			zap.String("log_level_env", env.GetLogLevel()),
 			zap.String("slow_query_threshold", slow),
@@ -143,7 +143,7 @@ func New(opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	err = migrateDB(sqlDb, bootLogger)
+	err = migrateDB(sqlDb, startupLogger)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func (c *dbConfig) buildDSN() string {
 }
 
 // migrateDB migrates the database to the latest version using goose.
-func migrateDB(sqlDB *sql.DB, bootLogger *zap.Logger) error {
+func migrateDB(sqlDB *sql.DB, startupLogger *zap.Logger) error {
 	provider, err := goose.NewProvider(
 		goose.DialectPostgres,
 		sqlDB,
@@ -245,8 +245,8 @@ func migrateDB(sqlDB *sql.DB, bootLogger *zap.Logger) error {
 			return results[i].Error
 		}
 
-		if bootLogger != nil {
-			bootLogger.Info("migration applied", zap.String("path", results[i].Source.Path))
+		if startupLogger != nil {
+			startupLogger.Info("migration applied", zap.String("path", results[i].Source.Path))
 		}
 	}
 
