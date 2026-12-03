@@ -95,8 +95,7 @@ func (s *server) runWorkerOnce(ctx context.Context, name string, w Worker) {
 			attribute.String("worker", name),
 			attribute.String("fastecho.request_id", fctx.RequestID(ctx)),
 		),
-		base:               base,
-		suppressStacktrace: s.tracesEnabled,
+		base: base,
 	})
 
 	defer func() {
@@ -133,9 +132,8 @@ func (s *server) recordWorkerFailure(ctx context.Context, name, kind string) {
 // The worker body spans each unit of work; this tracer labels those spans.
 type workerTracer struct {
 	trace.Tracer
-	opt                trace.SpanStartOption
-	base               *zap.Logger
-	suppressStacktrace bool
+	opt  trace.SpanStartOption
+	base *zap.Logger
 }
 
 func (t workerTracer) Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
@@ -146,7 +144,7 @@ func (t workerTracer) Start(ctx context.Context, name string, opts ...trace.Span
 	ctx, span := t.Tracer.Start(ctx, name, merged...)
 	// Rebuilt from base (not the stored logger) so nested spans don't stack
 	// duplicate correlation fields.
-	return fctx.WithLogger(ctx, fctx.EnrichLogger(ctx, t.base, t.suppressStacktrace)), span
+	return fctx.WithLogger(ctx, t.base.With(fctx.Fields(ctx)...)), span
 }
 
 // drainWorkers waits for all workers to return, bounded by ctx. If they do not

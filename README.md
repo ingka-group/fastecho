@@ -163,7 +163,7 @@ Fastecho defines the following env vars internally:
 
 `LOG_LEVEL` is trimmed and case-insensitive. An unknown value logs a warning and falls back to `info`. The old values still work but are deprecated and log a warning: `dev` → `debug`, `test` → `info`, `prod` → `warn`. The level also sets gorm's log level: `debug` logs every query, `info` and `warn` log slow queries and warnings, `error` logs errors only.
 
-Every level writes the same JSON lines to stdout. Error lines and above carry a `stacktrace` by default; when traces are exported (tracing is not skipped and `OTEL_TRACES_EXPORTER` is not `none`), context-scoped error logs inside a sampled span drop `stacktrace` because the exported trace already points at the failing span. Unsampled requests, errors outside a span, and recovered panics still include a stack.
+Every level writes the same JSON lines to stdout. When traces are exported (tracing is not skipped and `OTEL_TRACES_EXPORTER` is not `none`), error lines carry no `stacktrace`: the trace points at the failing span. Without traces, `error` lines and above carry a `stacktrace`. Recovered panics always log their stack.
 
 You can define additional env vars via `ExtraEnvs` in the config. These are merged with the defaults and loaded automatically when `Run()` or `Initialize()` is called:
 ```go
