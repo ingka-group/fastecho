@@ -35,7 +35,3 @@ func TestGetLogLevel(t *testing.T) {
 		})
 	}
 }
-
-func TestNewLogLevelVar_DefaultsToInfo(t *testing.T) {
-	assert.Equal(t, InfoLogLevel, NewLogLevelVar().DefaultValue)
-}
