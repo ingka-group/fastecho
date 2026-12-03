@@ -10,10 +10,10 @@ minor releases may include breaking changes.
 ### Added
 
 - `db` package: `db.Open` with the options `db.WithLogSlowQueries`,
-  `db.WithLogger`, and `db.WithGormConfig`, and `db.NewLogger`, a gorm logger
-  that writes JSON through zap with `trace_id`, `span_id`, `request_id`,
-  `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes). Slow queries
-  log as `warn`, failed queries as `error`, and with `debug` every query logs.
+  `db.WithLogger`, and `db.WithGormConfig`, using a JSON gorm logger on zap
+  with `trace_id`, `span_id`, `request_id`, `caller`, `elapsed_ms`, `rows`
+  and `sql` (cut to 2048 bytes). Slow queries log as `warn`, failed queries as
+  `error`, and with `debug` every query logs.
 - `db/postgres`: `postgres.New(opts...)` (configured by the same `DB_*` env
   vars as `NewDB`), `postgres.Open(dsn, opts...)`, and
   `postgres.DSN(extra...)`. Default slow-query threshold `200ms`.

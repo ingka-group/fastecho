@@ -36,11 +36,11 @@ type gormLogger struct {
 	level              logger.LogLevel
 }
 
-// NewLogger returns a gorm logger that writes through z. The gorm level
+// newLogger returns a gorm logger that writes through z. The gorm level
 // follows z: debug logs every query, warn logs slow queries and errors,
 // anything higher logs errors only. A slowQueryThreshold of 0 disables
 // slow-query logging.
-func NewLogger(z *zap.Logger, slowQueryThreshold time.Duration) logger.Interface {
+func newLogger(z *zap.Logger, slowQueryThreshold time.Duration) logger.Interface {
 	if z == nil {
 		z = zap.NewNop()
 	}

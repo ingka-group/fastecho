@@ -44,7 +44,7 @@ func traceQuery(ctx context.Context, l logger.Interface, elapsed time.Duration, 
 
 func TestLogger_InfoLevelLogsOnlySlowQueries(t *testing.T) {
 	z, logs := observed(zapcore.InfoLevel)
-	l := NewLogger(z, 200*time.Millisecond)
+	l := newLogger(z, 200*time.Millisecond)
 	traceQuery(context.Background(), l, 10*time.Millisecond, nil)
 	traceQuery(context.Background(), l, 300*time.Millisecond, nil)
 	require.Equal(t, 1, logs.Len())
@@ -59,7 +59,7 @@ func TestLogger_InfoLevelLogsOnlySlowQueries(t *testing.T) {
 
 func TestLogger_DebugLevelLogsEveryQuery(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
-	traceQuery(context.Background(), NewLogger(z, time.Second), time.Millisecond, nil)
+	traceQuery(context.Background(), newLogger(z, time.Second), time.Millisecond, nil)
 	require.Equal(t, 1, logs.Len())
 	assert.Equal(t, zapcore.DebugLevel, logs.All()[0].Level)
 	assert.Equal(t, "query", logs.All()[0].Message)
@@ -67,13 +67,13 @@ func TestLogger_DebugLevelLogsEveryQuery(t *testing.T) {
 
 func TestLogger_ZeroThresholdDisablesSlowLogging(t *testing.T) {
 	z, logs := observed(zapcore.InfoLevel)
-	traceQuery(context.Background(), NewLogger(z, 0), time.Hour, nil)
+	traceQuery(context.Background(), newLogger(z, 0), time.Hour, nil)
 	assert.Zero(t, logs.Len())
 }
 
 func TestLogger_ErrorsButNotRecordNotFound(t *testing.T) {
 	z, logs := observed(zapcore.ErrorLevel)
-	l := NewLogger(z, 0)
+	l := newLogger(z, 0)
 	traceQuery(context.Background(), l, time.Hour, gorm.ErrRecordNotFound)
 	traceQuery(context.Background(), l, time.Millisecond, errors.New("boom"))
 	require.Equal(t, 1, logs.Len())
@@ -83,7 +83,7 @@ func TestLogger_ErrorsButNotRecordNotFound(t *testing.T) {
 
 func TestLogger_RecordNotFoundStillLogsSlowQueries(t *testing.T) {
 	z, logs := observed(zapcore.InfoLevel)
-	traceQuery(context.Background(), NewLogger(z, 200*time.Millisecond), 300*time.Millisecond, gorm.ErrRecordNotFound)
+	traceQuery(context.Background(), newLogger(z, 200*time.Millisecond), 300*time.Millisecond, gorm.ErrRecordNotFound)
 	require.Equal(t, 1, logs.Len())
 	assert.Equal(t, zapcore.WarnLevel, logs.All()[0].Level)
 	assert.Equal(t, "slow query", logs.All()[0].Message)
@@ -91,7 +91,7 @@ func TestLogger_RecordNotFoundStillLogsSlowQueries(t *testing.T) {
 
 func TestLogger_RecordNotFoundStillLogsAtDebug(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
-	traceQuery(context.Background(), NewLogger(z, time.Second), time.Millisecond, gorm.ErrRecordNotFound)
+	traceQuery(context.Background(), newLogger(z, time.Second), time.Millisecond, gorm.ErrRecordNotFound)
 	require.Equal(t, 1, logs.Len())
 	assert.Equal(t, zapcore.DebugLevel, logs.All()[0].Level)
 	assert.Equal(t, "query", logs.All()[0].Message)
@@ -99,7 +99,7 @@ func TestLogger_RecordNotFoundStillLogsAtDebug(t *testing.T) {
 
 func TestLogger_LogModeInfoLogsWhenZapAtInfoLevel(t *testing.T) {
 	z, logs := observed(zapcore.InfoLevel)
-	traceQuery(context.Background(), NewLogger(z, time.Second).LogMode(logger.Info), time.Millisecond, nil)
+	traceQuery(context.Background(), newLogger(z, time.Second).LogMode(logger.Info), time.Millisecond, nil)
 	require.Equal(t, 1, logs.Len())
 	assert.Equal(t, zapcore.InfoLevel, logs.All()[0].Level)
 	assert.Equal(t, "query", logs.All()[0].Message)
@@ -110,7 +110,7 @@ func TestLogger_CallerPointsToQueryCallSite(t *testing.T) {
 	gdb, err := gorm.Open(tests.DummyDialector{}, &gorm.Config{
 		DryRun:               true,
 		DisableAutomaticPing: true,
-		Logger:               NewLogger(z, time.Second),
+		Logger:               newLogger(z, time.Second),
 	})
 	require.NoError(t, err)
 	gdb.Exec("SELECT 1")
@@ -122,19 +122,19 @@ func TestLogger_CallerPointsToQueryCallSite(t *testing.T) {
 
 func TestLogger_NilZapDoesNotPanic(t *testing.T) {
 	assert.NotPanics(t, func() {
-		traceQuery(context.Background(), NewLogger(nil, time.Millisecond), time.Hour, errors.New("boom"))
+		traceQuery(context.Background(), newLogger(nil, time.Millisecond), time.Hour, errors.New("boom"))
 	})
 }
 
 func TestLogger_SilentLogsNothing(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
-	traceQuery(context.Background(), NewLogger(z, time.Millisecond).LogMode(logger.Silent), time.Hour, errors.New("boom"))
+	traceQuery(context.Background(), newLogger(z, time.Millisecond).LogMode(logger.Silent), time.Hour, errors.New("boom"))
 	assert.Zero(t, logs.Len())
 }
 
 func TestLogger_NoTraceFieldsWithoutSpan(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
-	traceQuery(context.Background(), NewLogger(z, time.Second), time.Millisecond, nil)
+	traceQuery(context.Background(), newLogger(z, time.Second), time.Millisecond, nil)
 	assert.NotContains(t, logs.All()[0].ContextMap(), "trace_id")
 }
 
@@ -143,14 +143,14 @@ func TestLogger_AddsTraceIDFromContext(t *testing.T) {
 	ctx := trace.ContextWithSpanContext(context.Background(), trace.NewSpanContext(trace.SpanContextConfig{
 		TraceID: trace.TraceID{1}, SpanID: trace.SpanID{1}, TraceFlags: trace.FlagsSampled,
 	}))
-	traceQuery(ctx, NewLogger(z, time.Second), time.Millisecond, nil)
+	traceQuery(ctx, newLogger(z, time.Second), time.Millisecond, nil)
 	assert.Equal(t, "01000000000000000000000000000000", logs.All()[0].ContextMap()["trace_id"])
 }
 
 func TestLogger_TruncatesLongSQL(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
 	huge := "INSERT INTO t VALUES " + strings.Repeat("('é'),", 10<<20/7)
-	NewLogger(z, time.Second).Trace(context.Background(), time.Now(), func() (string, int64) { return huge, 1 }, nil)
+	newLogger(z, time.Second).Trace(context.Background(), time.Now(), func() (string, int64) { return huge, 1 }, nil)
 	got, _ := logs.All()[0].ContextMap()["sql"].(string)
 	assert.LessOrEqual(t, len(got), 2048)
 	assert.True(t, utf8.ValidString(got))

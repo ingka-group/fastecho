@@ -73,14 +73,14 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 				return nil, err
 			}
 		}
-		c.Logger = NewLogger(z, o.slowQueryThreshold)
+		c.Logger = newLogger(z, o.slowQueryThreshold)
 	}
 
 	return gorm.Open(dialector, &c)
 }
 
 // SlowQueryThreshold returns the slow-query threshold of gdb's logger, and
-// false when gdb does not use the logger from NewLogger.
+// false when gdb does not use fastecho's gorm logger.
 func SlowQueryThreshold(gdb *gorm.DB) (time.Duration, bool) {
 	if gdb == nil || gdb.Config == nil {
 		return 0, false
