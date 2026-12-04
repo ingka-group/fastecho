@@ -25,6 +25,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 	"gorm.io/gorm/utils/tests"
 )
@@ -40,6 +41,44 @@ func TestOpen_KeepsCallerLogger(t *testing.T) {
 	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: own, DisableAutomaticPing: true}))
 	require.NoError(t, err)
 	assert.Equal(t, own, gdb.Config.Logger)
+}
+
+type mutatingDialector struct {
+	tests.DummyDialector
+}
+
+func (m mutatingDialector) Initialize(gdb *gorm.DB) error {
+	if err := m.DummyDialector.Initialize(gdb); err != nil {
+		return err
+	}
+	gdb.ClauseBuilders["VALUES"] = func(clause.Clause, clause.Builder) {}
+	return nil
+}
+
+type noopPlugin struct{}
+
+func (noopPlugin) Name() string              { return "noop" }
+func (noopPlugin) Initialize(*gorm.DB) error { return nil }
+
+func TestOpen_DoesNotMutateCallerConfigMaps(t *testing.T) {
+	callerBuilder := func(clause.Clause, clause.Builder) {}
+	cfg := &gorm.Config{
+		DisableAutomaticPing: true,
+		ClauseBuilders: map[string]clause.ClauseBuilder{
+			"CUSTOM": callerBuilder,
+		},
+		Plugins: map[string]gorm.Plugin{},
+	}
+
+	gdb, err := Open(mutatingDialector{}, time.Second, WithGormConfig(cfg), WithLogger(zap.NewNop()))
+	require.NoError(t, err)
+	require.NoError(t, gdb.Use(noopPlugin{}))
+
+	assert.NotContains(t, cfg.ClauseBuilders, "VALUES")
+	assert.Contains(t, cfg.ClauseBuilders, "CUSTOM")
+	assert.Contains(t, gdb.Config.ClauseBuilders, "VALUES")
+	assert.NotContains(t, cfg.Plugins, "noop")
+	assert.Contains(t, gdb.Config.Plugins, "noop")
 }
 
 func TestOpen_DoesNotMutateCallerConfig(t *testing.T) {

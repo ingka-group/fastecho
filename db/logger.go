@@ -34,6 +34,7 @@ type gormLogger struct {
 	z                  *zap.Logger
 	slowQueryThreshold time.Duration
 	level              logger.LogLevel
+	levelOverride      bool
 }
 
 // newLogger returns a gorm logger that writes through z. The gorm level
@@ -45,47 +46,54 @@ func newLogger(z *zap.Logger, slowQueryThreshold time.Duration) logger.Interface
 		z = zap.NewNop()
 	}
 
-	level := logger.Error
-	switch {
-	case z.Core().Enabled(zapcore.DebugLevel):
-		level = logger.Info
-	case z.Core().Enabled(zapcore.WarnLevel):
-		level = logger.Warn
-	}
-
 	return &gormLogger{
 		z:                  z.WithOptions(zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel+1)),
 		slowQueryThreshold: slowQueryThreshold,
-		level:              level,
+	}
+}
+
+func (l *gormLogger) effectiveLevel() logger.LogLevel {
+	if l.levelOverride {
+		return l.level
+	}
+	switch {
+	case l.z.Core().Enabled(zapcore.DebugLevel):
+		return logger.Info
+	case l.z.Core().Enabled(zapcore.WarnLevel):
+		return logger.Warn
+	default:
+		return logger.Error
 	}
 }
 
 func (l *gormLogger) LogMode(level logger.LogLevel) logger.Interface {
 	c := *l
 	c.level = level
+	c.levelOverride = true
 	return &c
 }
 
 func (l *gormLogger) Info(ctx context.Context, msg string, args ...any) {
-	if l.level >= logger.Info {
+	if l.effectiveLevel() >= logger.Info {
 		l.z.Info(fmt.Sprintf(msg, args...), fctx.Fields(ctx)...)
 	}
 }
 
 func (l *gormLogger) Warn(ctx context.Context, msg string, args ...any) {
-	if l.level >= logger.Warn {
+	if l.effectiveLevel() >= logger.Warn {
 		l.z.Warn(fmt.Sprintf(msg, args...), fctx.Fields(ctx)...)
 	}
 }
 
 func (l *gormLogger) Error(ctx context.Context, msg string, args ...any) {
-	if l.level >= logger.Error {
+	if l.effectiveLevel() >= logger.Error {
 		l.z.Error(fmt.Sprintf(msg, args...), fctx.Fields(ctx)...)
 	}
 }
 
 func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	if l.level <= logger.Silent {
+	level := l.effectiveLevel()
+	if level <= logger.Silent {
 		return
 	}
 
@@ -104,12 +112,12 @@ func (l *gormLogger) Trace(ctx context.Context, begin time.Time, fc func() (stri
 	}
 
 	switch {
-	case failed && l.level >= logger.Error:
+	case failed && level >= logger.Error:
 		l.z.Error("query failed", append(fields(utils.FileWithLineNum()), zap.Error(err))...)
-	case slow && l.level >= logger.Warn:
+	case slow && level >= logger.Warn:
 		l.z.Warn("slow query", fields(utils.FileWithLineNum())...)
-	case l.level >= logger.Info:
-		if l.z.Core().Enabled(zapcore.DebugLevel) {
+	case level >= logger.Info:
+		if !l.levelOverride || l.z.Core().Enabled(zapcore.DebugLevel) {
 			l.z.Debug("query", fields(utils.FileWithLineNum())...)
 		} else {
 			l.z.Info("query", fields(utils.FileWithLineNum())...)

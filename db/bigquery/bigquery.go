@@ -33,8 +33,7 @@ import (
 // DefaultSlowQueryThreshold is the slow-query threshold when no db.WithLogSlowQueries is given.
 const DefaultSlowQueryThreshold = 2 * time.Second
 
-// New opens a gorm database on BigQuery project projectID. dataset may be
-// empty; queries then name tables as dataset.table.
+// New opens a gorm database on BigQuery project projectID and dataset.
 func New(projectID, dataset string, opts ...db.Option) (*gorm.DB, error) {
 	d, err := dsn(projectID, dataset)
 	if err != nil {
@@ -75,6 +74,9 @@ func dsn(projectID, dataset string) (string, error) {
 	if projectID == "" {
 		return "", errors.New("bigquery: project id is empty")
 	}
+	if dataset == "" {
+		return "", errors.New("bigquery: dataset is empty")
+	}
 	return fmt.Sprintf("bigquery://%s/%s", projectID, dataset), nil
 }
 
@@ -99,5 +101,9 @@ func parseDSN(raw string) (projectID, dataset string, err error) {
 	if len(fields) > 2 {
 		return "", "", errors.New("bigquery: invalid dsn path")
 	}
-	return u.Hostname(), fields[len(fields)-1], nil
+	dataset = fields[len(fields)-1]
+	if dataset == "" {
+		return "", "", errors.New("bigquery: dataset is empty")
+	}
+	return u.Hostname(), dataset, nil
 }

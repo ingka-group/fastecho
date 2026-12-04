@@ -30,11 +30,15 @@ func TestDSN(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "bigquery://my-project/my_dataset", got)
 
-	got, err = dsn("my-project", "")
-	require.NoError(t, err)
-	assert.Equal(t, "bigquery://my-project/", got)
+	_, err = dsn("my-project", "")
+	assert.Error(t, err)
 
 	_, err = dsn("", "my_dataset")
+	assert.Error(t, err)
+}
+
+func TestNew_RejectsEmptyDataset(t *testing.T) {
+	_, err := New("my-project", "", db.WithLogger(zap.NewNop()))
 	assert.Error(t, err)
 }
 
@@ -54,6 +58,8 @@ func TestOpen_RejectsInvalidDSN(t *testing.T) {
 		"postgres://my-project/my_dataset",
 		"bigquery:///my_dataset",
 		"bigquery://my-project",
+		"bigquery://my-project/",
+		"bigquery://my-project/EU/",
 		"bigquery://my-project/a/b/c",
 	} {
 		_, err := Open(raw, db.WithLogger(zap.NewNop()))

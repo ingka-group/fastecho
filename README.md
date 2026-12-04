@@ -307,15 +307,15 @@ import (
 )
 
 pg, err := postgres.New()                                    // DB_* env vars + pool + goose migrations
-pg, err = postgres.Open(dsn)                                 // explicit DSN (no DB_* env vars or migrations)
-bq, err := bigquery.New("my-project", "my_dataset")          // dataset may be empty
+pg, err = postgres.Open(dsn)                                 // explicit DSN + pool + goose migrations
+bq, err := bigquery.New("my-project", "my_dataset")
 bq, err = bigquery.Open("bigquery://my-project/EU/my_dataset")
 pg, err = postgres.New(db.WithLogSlowQueries(time.Second))    // with options
 ```
 
 - `postgres.New(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
-- `postgres.Open(dsn, opts...)` opens any Postgres DSN without reading `DB_*` env vars or running migrations. Use `postgres.DSN(extra...)` to start from the `DB_*` DSN and append extra pgx parameters (for example `postgres.DSN("default_query_exec_mode=cache_describe")`).
-- `bigquery.New(projectID, dataset, opts...)` needs a project id. With an empty dataset, name tables as `dataset.table`.
+- `postgres.Open(dsn, opts...)` opens an explicit Postgres DSN, configures the connection pool from the `DB_*` pool env vars, and runs `goose` migrations under `db/migrations`. Use `postgres.DSN(extra...)` to start from the `DB_*` DSN and append extra pgx parameters (for example `postgres.DSN("default_query_exec_mode=cache_describe")`).
+- `bigquery.New(projectID, dataset, opts...)` requires both a project id and a dataset.
 - `bigquery.Open(dsn, opts...)` opens any BigQuery DSN (for example, to pass a location or emulator endpoint).
 
 Options:

@@ -54,7 +54,11 @@ func TestDSN(t *testing.T) {
 	assert.Equal(t, "host=db.internal user=svc password=secret dbname=orders port=5433 sslmode=disable TimeZone=UTC default_query_exec_mode=cache_describe search_path=orders", got)
 }
 
-func TestOpen_DoesNotRequireDBEnvVars(t *testing.T) {
+func TestOpen_DoesNotRequireConnectionEnvVarsAndConfiguresPool(t *testing.T) {
+	t.Setenv(dbMaxOpenConn, "25")
+	t.Setenv(dbMaxIdleConn, "5")
+	t.Setenv(dbMaxConnLifeTime, "30m")
+
 	gdb, err := Open(
 		"host=localhost user=u password=p dbname=n port=5432 sslmode=disable",
 		db.WithGormConfig(&gorm.Config{DisableAutomaticPing: true}),
@@ -65,4 +69,8 @@ func TestOpen_DoesNotRequireDBEnvVars(t *testing.T) {
 	got, ok := db.SlowQueryThreshold(gdb)
 	assert.True(t, ok)
 	assert.Equal(t, time.Second, got)
+
+	sqlDB, err := gdb.DB()
+	require.NoError(t, err)
+	assert.Equal(t, 25, sqlDB.Stats().MaxOpenConnections)
 }

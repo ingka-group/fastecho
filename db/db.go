@@ -15,6 +15,7 @@
 package db
 
 import (
+	"maps"
 	"time"
 
 	"go.uber.org/zap"
@@ -63,6 +64,8 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 	c := gorm.Config{}
 	if o.gormConfig != nil {
 		c = *o.gormConfig
+		c.ClauseBuilders = maps.Clone(c.ClauseBuilders)
+		c.Plugins = maps.Clone(c.Plugins)
 	}
 
 	if c.Logger == nil {

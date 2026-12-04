@@ -105,6 +105,44 @@ func TestLogger_LogModeInfoLogsWhenZapAtInfoLevel(t *testing.T) {
 	assert.Equal(t, "query", logs.All()[0].Message)
 }
 
+func TestLogger_FollowsAtomicLevelChanges(t *testing.T) {
+	atom := zap.NewAtomicLevelAt(zapcore.InfoLevel)
+	core, logs := observer.New(atom)
+	l := newLogger(zap.New(core), 200*time.Millisecond)
+
+	// Info: ordinary query is suppressed.
+	traceQuery(context.Background(), l, time.Millisecond, nil)
+	assert.Zero(t, logs.Len())
+
+	// Info -> Debug: ordinary query logs at debug.
+	atom.SetLevel(zapcore.DebugLevel)
+	traceQuery(context.Background(), l, time.Millisecond, nil)
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.DebugLevel, logs.All()[0].Level)
+	assert.Equal(t, "query", logs.All()[0].Message)
+
+	// Debug -> Info: ordinary query is suppressed again (not logged at info), slow query still logs at warn.
+	atom.SetLevel(zapcore.InfoLevel)
+	traceQuery(context.Background(), l, time.Millisecond, nil)
+	assert.Equal(t, 1, logs.Len())
+	traceQuery(context.Background(), l, 300*time.Millisecond, nil)
+	require.Equal(t, 2, logs.Len())
+	assert.Equal(t, zapcore.WarnLevel, logs.All()[1].Level)
+	assert.Equal(t, "slow query", logs.All()[1].Message)
+}
+
+func TestLogger_LogModeOverrideSurvivesAtomicLevelChanges(t *testing.T) {
+	atom := zap.NewAtomicLevelAt(zapcore.DebugLevel)
+	core, logs := observer.New(atom)
+	l := newLogger(zap.New(core), time.Second).LogMode(logger.Info)
+
+	atom.SetLevel(zapcore.InfoLevel)
+	traceQuery(context.Background(), l, time.Millisecond, nil)
+	require.Equal(t, 1, logs.Len())
+	assert.Equal(t, zapcore.InfoLevel, logs.All()[0].Level)
+	assert.Equal(t, "query", logs.All()[0].Message)
+}
+
 func TestLogger_CallerPointsToQueryCallSite(t *testing.T) {
 	z, logs := observed(zapcore.DebugLevel)
 	gdb, err := gorm.Open(tests.DummyDialector{}, &gorm.Config{
