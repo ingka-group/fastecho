@@ -47,17 +47,18 @@ type register interface {
 // one: a DB span outside a trace becomes its own root trace per query and
 // floods trace search.
 //
-// The callbacks are written here instead of using gorm.io/plugin/opentelemetry,
-// for two reasons:
+// The callbacks are written here instead of using gorm.io/plugin/opentelemetry:
 //
-//   - The plugin imports the GORM drivers for MySQL and ClickHouse. The
-//     ClickHouse import makes Go resolve goose's clickhouse-go requirement,
-//     which raises testcontainers-go to a version that common test helpers
-//     do not build with.
-//   - The plugin restores the parent context by unwrapping its own context
-//     type. The BigQuery driver replaces Statement.Context during a query, so
-//     the unwrap fails and later queries on the same statement get the wrong
-//     parent. The parent is kept in the statement instead.
+//   - The plugin binds one tracer at init time, so it cannot resolve the
+//     per-request/worker tracer from fctx, and it creates root spans outside
+//     a trace.
+//   - The plugin restores the parent context with a direct type assertion on
+//     its wrapper. The BigQuery driver wraps Statement.Context during a query,
+//     so the assertion fails and later queries on the same statement get the
+//     wrong parent. The parent is kept in the statement instead.
+//   - As of v0.1.16, the plugin also pulls in the MySQL and ClickHouse drivers
+//     (which resolves goose's clickhouse-go dependency) and does not handle
+//     BigQuery's db.system.name or Explain placeholders.
 func registerTracing(gdb *gorm.DB) error {
 	cb := gdb.Callback()
 	hooks := []struct {
