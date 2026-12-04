@@ -28,6 +28,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	"github.com/ingka-group/fastecho/fctx"
 )
 
 const (
@@ -57,7 +59,6 @@ type register interface {
 //     the unwrap fails and later queries on the same statement get the wrong
 //     parent. The parent is kept in the statement instead.
 func registerTracing(gdb *gorm.DB) error {
-	tracer := otel.Tracer(instrumentationName)
 	cb := gdb.Callback()
 	hooks := []struct {
 		name          string
@@ -71,7 +72,7 @@ func registerTracing(gdb *gorm.DB) error {
 		{"raw", cb.Raw().Before("gorm:raw"), cb.Raw().After("gorm:raw")},
 	}
 	for _, h := range hooks {
-		if err := h.before.Register("fastecho:trace_before_"+h.name, startSpan(tracer, h.name)); err != nil {
+		if err := h.before.Register("fastecho:trace_before_"+h.name, startSpan(h.name)); err != nil {
 			return err
 		}
 		if err := h.after.Register("fastecho:trace_after_"+h.name, endSpan); err != nil {
@@ -82,13 +83,21 @@ func registerTracing(gdb *gorm.DB) error {
 	return nil
 }
 
-func startSpan(tracer trace.Tracer, operation string) func(*gorm.DB) {
+func tracerFor(ctx context.Context) trace.Tracer {
+	if t, ok := fctx.TracerFrom(ctx); ok {
+		return t
+	}
+
+	return otel.Tracer(instrumentationName)
+}
+
+func startSpan(operation string) func(*gorm.DB) {
 	return func(tx *gorm.DB) {
 		parent := tx.Statement.Context
 		if !trace.SpanContextFromContext(parent).IsValid() {
 			return
 		}
-		ctx, span := tracer.Start(parent, "gorm."+operation, trace.WithSpanKind(trace.SpanKindClient))
+		ctx, span := tracerFor(parent).Start(parent, "gorm."+operation, trace.WithSpanKind(trace.SpanKindClient))
 		tx.Statement.Context = ctx
 		tx.InstanceSet(spanKey, span)
 		tx.InstanceSet(parentKey, parent)
@@ -108,6 +117,9 @@ func endSpan(tx *gorm.DB) {
 	tx.InstanceSet(parentKey, nil)
 	if parent, ok := parentValue.(context.Context); ok {
 		tx.Statement.Context = parent
+	}
+	if !span.IsRecording() {
+		return
 	}
 
 	query := explain(tx)
@@ -151,9 +163,8 @@ func isExpected(err error) bool {
 		errors.Is(err, io.EOF)
 }
 
-// explain inlines only the values that survive the cut. Inlining never makes
-// the SQL shorter, so the kept part comes from the first maxQueryBytes of the
-// SQL, and only its placeholders (`?` or `$n`) need a value.
+// explain cuts the SQL template to maxQueryBytes before inlining so batch
+// inserts do not format thousands of discarded values.
 func explain(tx *gorm.DB) string {
 	prefix := truncateSQL(tx.Statement.SQL.String())
 	vars := tx.Statement.Vars

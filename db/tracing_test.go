@@ -35,6 +35,8 @@ import (
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 	"gorm.io/gorm/schema"
+
+	"github.com/ingka-group/fastecho/fctx"
 )
 
 // postgresLikeDialector writes `?` placeholders and inlines values in Explain, like a real dialector.
@@ -324,4 +326,45 @@ func TestTrace_MultilineSQLParsesOperationName(t *testing.T) {
 	spans := dbSpans(rec, parent)
 	require.Len(t, spans, 1)
 	assert.Contains(t, spans[0].Attributes(), attribute.String("db.operation.name", "select"))
+}
+
+func TestTrace_UsesTracerFromContext(t *testing.T) {
+	globalRec := recordSpans(t)
+
+	ctxRec := tracetest.NewSpanRecorder()
+	ctxTP := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(ctxRec))
+	customTracer := ctxTP.Tracer("worker")
+
+	ctx, parent := customTracer.Start(context.Background(), "worker.tick")
+	t.Cleanup(func() { parent.End() })
+	ctx = fctx.WithTracer(ctx, customTracer)
+
+	db := tracedDB(t, postgresLikeDialector{})
+	var rows []map[string]any
+	require.NoError(t, db.WithContext(ctx).Table("orders").Where("id = ?", 7).Find(&rows).Error)
+
+	assert.Empty(t, globalRec.Ended())
+	spans := dbSpans(ctxRec, parent)
+	require.Len(t, spans, 1)
+	assert.Equal(t, parent.SpanContext().SpanID(), spans[0].Parent().SpanID())
+}
+
+func TestTrace_NonRecordingSpanSkipsExplainAndRestoresParent(t *testing.T) {
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.NeverSample()))
+	tracer := tp.Tracer("unsampled")
+
+	ctx, parent := tracer.Start(context.Background(), "GET /orders")
+	t.Cleanup(func() { parent.End() })
+	require.True(t, parent.SpanContext().IsValid())
+	require.False(t, parent.IsRecording())
+	ctx = fctx.WithTracer(ctx, tracer)
+
+	var varCounts []int
+	db := tracedDB(t, explainSpy{varCounts: &varCounts})
+	var rows []map[string]any
+	q := db.WithContext(ctx).Table("orders").Where("id = ?", 7)
+	require.NoError(t, q.Find(&rows).Error)
+
+	assert.Empty(t, varCounts)
+	assert.Equal(t, ctx, q.Statement.Context)
 }
