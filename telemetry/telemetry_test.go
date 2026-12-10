@@ -53,7 +53,6 @@ func capture(t *testing.T, target **os.File, fn func()) string {
 }
 
 func captureStderr(t *testing.T, fn func()) string { return capture(t, &os.Stderr, fn) }
-func captureStdout(t *testing.T, fn func()) string { return capture(t, &os.Stdout, fn) }
 
 // initForTest builds providers for a unit test: the traces exporter kept off the
 // network, the given config, and shutdown registered for cleanup. Tests set any
@@ -93,16 +92,17 @@ func TestInit_ResourceHasServiceName(t *testing.T) {
 	require.NotNil(t, p.TracerProvider)
 }
 
-// PrintConfiguration must actually write the resolved config to stdout.
-func TestPrintConfiguration_PrintsResolvedConfig(t *testing.T) {
-	t.Setenv("OTEL_SERVICE_NAME", "unit-svc")
+// Info must return the resolved telemetry config.
+func TestInfo_ReturnsResolvedConfig(t *testing.T) {
 	p := initForTest(t, telemetry.Config{})
 
-	out := captureStdout(t, p.PrintConfiguration)
+	info := p.Info()
 
-	assert.Contains(t, out, "Telemetry configuration")
-	assert.Contains(t, out, "Service name")
-	assert.Contains(t, out, "unit-svc")
+	assert.Equal(t, "unit-svc", info.ServiceName)
+	assert.True(t, info.TracesEnabled)
+	assert.Equal(t, "none", info.TracesExporter)
+	assert.True(t, info.MetricsEnabled)
+	assert.Equal(t, "pull (/metrics)", info.MetricsDelivery)
 }
 
 // Missing service name warns but doesn't fail Init.
@@ -288,9 +288,9 @@ func TestInit_ErrorPathShutsDownStartedProviders(t *testing.T) {
 }
 
 // A hand-constructed Providers (public fields invite it) must not panic.
-func TestPrintConfiguration_ZeroValueDoesNotPanic(t *testing.T) {
+func TestInfo_ZeroValueDoesNotPanic(t *testing.T) {
 	assert.NotPanics(t, func() {
-		(&telemetry.Providers{}).PrintConfiguration()
+		(&telemetry.Providers{}).Info()
 	})
 }
 

@@ -106,11 +106,8 @@ func (m Map) SetEnv() error {
 // Runs once: SetEnv is called per env Map, but the .env only needs loading once.
 func loadEnvFile(filename string) {
 	loadEnvOnce.Do(func() {
-		err := godotenv.Load(filename)
-		// Don't stop or fail if the .env file doesn't exist.
-		if errors.Is(err, os.ErrNotExist) {
-			fmt.Printf("Loading environment variables. '%s' configuration file doesn't exist. Don't worry, fastecho will read the environment variables.\n", filename)
-		}
+		// Ignore missing .env files; fastecho reads process environment variables directly.
+		_ = godotenv.Load(filename)
 	})
 }
 

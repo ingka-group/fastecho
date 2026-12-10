@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -38,8 +37,6 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 	"go.opentelemetry.io/otel/trace"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
-
-	"github.com/ingka-group/fastecho/internal/banner"
 )
 
 // OTEL_* environment variable names read by this package (and the OTel SDK).
@@ -90,6 +87,20 @@ type Config struct {
 	SkipMetrics bool
 }
 
+// Info holds the resolved telemetry configuration for startup reporting.
+type Info struct {
+	ServiceName         string
+	TracesEnabled       bool
+	TracesExporter      string
+	TracesOTLPProtocol  string
+	TracesOTLPEndpoint  string
+	MetricsEnabled      bool
+	MetricsExporter     string
+	MetricsDelivery     string
+	MetricsOTLPProtocol string
+	MetricsOTLPEndpoint string
+}
+
 // Providers holds the configured providers and a single shutdown closer.
 type Providers struct {
 	TracerProvider trace.TracerProvider
@@ -114,7 +125,7 @@ func (p *Providers) Shutdown(ctx context.Context) error {
 // It registers each provider (and, with tracing, the propagator) as the
 // process-global OTel singleton — but only for enabled signals, so skipping a
 // signal leaves an application's own OTel setup untouched.
-// Call PrintConfiguration to log what it resolved.
+// Call Info to inspect what it resolved.
 func Init(ctx context.Context, cfg Config) (*Providers, error) {
 	// Default the OTEL_* env so autoexport and the report read the same values.
 	if err := applyOTelEnvDefaults(cfg); err != nil {
@@ -230,52 +241,44 @@ func Init(ctx context.Context, cfg Config) (*Providers, error) {
 	return p, nil
 }
 
-// PrintConfiguration prints the resolved telemetry configuration at startup.
+// Info returns the resolved telemetry configuration.
 // It reads the exported env (not stored state), so it is safe on any Providers
 // value.
-func (p *Providers) PrintConfiguration() {
+func (p *Providers) Info() Info {
 	if p == nil {
-		return
+		return Info{}
 	}
-	kvs := []string{
-		"Service name", os.Getenv(otelServiceName),
-		"Traces enabled", strconv.FormatBool(!p.cfg.SkipTraces),
+	info := Info{
+		ServiceName:    os.Getenv(otelServiceName),
+		TracesEnabled:  !p.cfg.SkipTraces,
+		MetricsEnabled: !p.cfg.SkipMetrics,
 	}
 	if !p.cfg.SkipTraces {
-		te := os.Getenv(otelTracesExporter)
-		kvs = append(kvs, "Traces exporter", te)
+		info.TracesExporter = os.Getenv(otelTracesExporter)
 		// OTLP transport is only meaningful when the traces exporter is OTLP.
-		if te == "otlp" {
-			proto := otlpProtocol(otelOTLPTracesProtocol)
-			kvs = append(kvs,
-				"Traces OTLP protocol", proto,
-				"Traces OTLP endpoint", otlpEndpoint(otelOTLPTracesEndpoint, proto),
-			)
+		if info.TracesExporter == "otlp" {
+			info.TracesOTLPProtocol = otlpProtocol(otelOTLPTracesProtocol)
+			info.TracesOTLPEndpoint = otlpEndpoint(otelOTLPTracesEndpoint, info.TracesOTLPProtocol)
 		}
 	}
 
 	me := os.Getenv(otelMetricsExporter)
-	delivery := "push"
+	info.MetricsDelivery = "push"
 	switch {
 	case p.cfg.SkipMetrics:
-		delivery = "off"
+		info.MetricsDelivery = "off"
 	case me == "prometheus":
-		delivery = "pull (/metrics)"
+		info.MetricsDelivery = "pull (/metrics)"
 	}
-	kvs = append(kvs, "Metrics enabled", strconv.FormatBool(!p.cfg.SkipMetrics))
 	if !p.cfg.SkipMetrics {
-		kvs = append(kvs, "Metrics exporter", me)
+		info.MetricsExporter = me
 	}
-	kvs = append(kvs, "Metrics delivery", delivery)
 	// OTLP transport is only meaningful when metrics push over OTLP.
 	if !p.cfg.SkipMetrics && me == "otlp" {
-		proto := otlpProtocol(otelOTLPMetricsProtocol)
-		kvs = append(kvs,
-			"Metrics OTLP protocol", proto,
-			"Metrics OTLP endpoint", otlpEndpoint(otelOTLPMetricsEndpoint, proto),
-		)
+		info.MetricsOTLPProtocol = otlpProtocol(otelOTLPMetricsProtocol)
+		info.MetricsOTLPEndpoint = otlpEndpoint(otelOTLPMetricsEndpoint, info.MetricsOTLPProtocol)
 	}
-	banner.Section("Telemetry configuration", kvs...)
+	return info
 }
 
 // otlpProtocol resolves the OTLP transport for a signal: the signal-specific
