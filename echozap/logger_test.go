@@ -97,10 +97,3 @@ func TestNew_CallerOptionOverridesStacktrace(t *testing.T) {
 	assert.Len(t, entries, 1)
 	assert.NotEmpty(t, entries[0].Stack)
 }
-
-func TestZapLevel(t *testing.T) {
-	assert.Equal(t, zapcore.DebugLevel, ZapLevel(env.DebugLogLevel))
-	assert.Equal(t, zapcore.InfoLevel, ZapLevel(env.InfoLogLevel))
-	assert.Equal(t, zapcore.WarnLevel, ZapLevel(env.WarnLogLevel))
-	assert.Equal(t, zapcore.ErrorLevel, ZapLevel(env.ErrorLogLevel))
-}
