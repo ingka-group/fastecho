@@ -9,22 +9,21 @@ minor releases may include breaking changes.
 
 ### Added
 
-- `LOG_LEVEL` takes the standard values `debug`, `info`, `warn` and `error` (trimmed, case-insensitive).
-- `echozap.NewWithOptions` and `telemetry.TracesEnabled`.
+- `LOG_LEVEL` takes the standard values `debug`, `info`, `warn`, and `error`.
+- `echozap.New` accepts optional `zap.Option` overrides (`echozap.New(opts ...zap.Option)`).
 
 ### Changed
 
-- Unset `LOG_LEVEL` now means `info`; before, it meant `dev` (debug). Unknown values also fall back to `info`.
+- Unset `LOG_LEVEL` now defaults to `info` (before: `dev`, which logged at `debug`).
 - One JSON log format in every environment. Before, `dev` and `test` used zap's development config, with a stack trace on every `warn`.
-- No `stacktrace` on error lines when traces are exported. Without traces, `error` lines and above keep their stack trace. Recovered panics still log their stack.
+- Stack traces are omitted on `error` logs and kept from `dpanic` upward (`dpanic`, `panic`, `fatal`). Every log line still carries `caller`, and recovered panics still log their `stack`.
 - zap's production sampling (the first 100 identical messages per second, then every 100th) now applies to every level except `debug`, not only `prod`. `debug` logs every line.
-- Gorm logs warnings and slow queries at `LOG_LEVEL=warn` (the old `prod`), not only errors.
+- Gorm logs warnings and slow queries at `LOG_LEVEL=warn`, not only errors.
 - A request whose client disconnected now returns `499` (`StatusClientClosedRequest`) instead of `500`. The access log records it as a `Client error` at warn level and keeps the handler's error. HTTP metrics and spans see `499`, so 5xx alerts no longer fire for it. A proxy timeout also shows as `499`; alert on latency or the proxy's 504s to catch slow endpoints.
 
-### Deprecated
+### Breaking changes
 
-- `LOG_LEVEL` values `dev`, `test` and `prod`: they map to `debug`, `info` and `warn` and log a warning.
-- The `env.DevLogLevel`, `env.TestLogLevel` and `env.ProdLogLevel` consts.
+- Removed `LOG_LEVEL` values `dev`, `test`, and `prod`, along with the `env.DevLogLevel`, `env.TestLogLevel`, and `env.ProdLogLevel` constants. Invalid `LOG_LEVEL` values now fail startup via `OneOf` validation. Map old values as `dev` → `debug`, `test` → `info`, `prod` → `warn`.
 
 ## v0.17.0
 

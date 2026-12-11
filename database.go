@@ -97,8 +97,6 @@ func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
 		lifetime = time.Hour
 	}
 
-	// Normalized read: an unknown LOG_LEVEL warns and falls back to info instead
-	// of failing NewDB.
 	logLevel := env.GetLogLevel()
 
 	dbConf := &dbConfig{

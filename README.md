@@ -161,9 +161,9 @@ Fastecho defines the following env vars internally:
 | `SWAGGER_JSON_PATH` | `/swagger/swagger.json` | Path to swagger.json          |
 | `LOG_LEVEL`         | `info`                  | One of: `debug`, `info`, `warn`, `error` |
 
-`LOG_LEVEL` is trimmed and case-insensitive. An unknown value logs a warning and falls back to `info`. The old values still work but are deprecated and log a warning: `dev` → `debug`, `test` → `info`, `prod` → `warn`. The level also sets gorm's log level: `debug` logs every query, `info` and `warn` log slow queries and warnings, `error` logs errors only.
+Invalid `LOG_LEVEL` values fail startup. The level also sets gorm's log level: `debug` logs every query, `info` and `warn` log slow queries and warnings, `error` logs errors only.
 
-Every level writes the same JSON lines to stdout. When traces are exported (tracing is not skipped and `OTEL_TRACES_EXPORTER` is not `none`), error lines carry no `stacktrace`: the trace points at the failing span. Without traces, `error` lines and above carry a `stacktrace`. Recovered panics always log their stack.
+Every level writes the same JSON lines to stdout with a `caller` field. Stack traces are omitted on `error` logs and kept from `dpanic` upward (`dpanic`, `panic`, `fatal`). Recovered panics still log their `stack`.
 
 You can define additional env vars via `ExtraEnvs` in the config. These are merged with the defaults and loaded automatically when `Run()` or `Initialize()` is called:
 ```go

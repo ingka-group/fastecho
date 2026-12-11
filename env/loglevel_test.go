@@ -24,14 +24,40 @@ func TestGetLogLevel(t *testing.T) {
 	tests := []struct{ in, want string }{
 		{"", "info"},
 		{"debug", "debug"}, {"info", "info"}, {"warn", "warn"}, {"error", "error"},
-		{" INFO ", "info"},
-		{"dev", "debug"}, {"test", "info"}, {"prod", "warn"},
+		{"INFO", "info"},
+		{"dev", "info"}, {"test", "info"}, {"prod", "info"},
 		{"verbose", "info"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
 			t.Setenv(LogLevel, tt.in)
 			assert.Equal(t, tt.want, GetLogLevel())
+		})
+	}
+}
+
+func TestNewLogLevelVar_SetEnv(t *testing.T) {
+	valid := []struct{ in, want string }{
+		{"", "info"},
+		{"debug", "debug"},
+		{"info", "info"},
+		{"warn", "warn"},
+		{"error", "error"},
+	}
+	for _, tt := range valid {
+		t.Run("valid_"+tt.in, func(t *testing.T) {
+			t.Setenv(LogLevel, tt.in)
+			m := Map{LogLevel: NewLogLevelVar()}
+			assert.NoError(t, m.SetEnv())
+			assert.Equal(t, tt.want, m[LogLevel].Value)
+		})
+	}
+
+	for _, invalid := range []string{"dev", "test", "prod", "INFO", "verbose"} {
+		t.Run("invalid_"+invalid, func(t *testing.T) {
+			t.Setenv(LogLevel, invalid)
+			m := Map{LogLevel: NewLogLevelVar()}
+			assert.Error(t, m.SetEnv())
 		})
 	}
 }

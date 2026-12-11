@@ -66,7 +66,7 @@ func TestNew(t *testing.T) {
 
 func TestNewConfig_SameEncodingForEveryLevel(t *testing.T) {
 	for _, lvl := range []string{"debug", "info", "warn", "error"} {
-		cfg := newConfig(lvl, Options{})
+		cfg := newConfig(lvl)
 		assert.Equal(t, "json", cfg.Encoding)
 		assert.Equal(t, ZapLevel(lvl), cfg.Level.Level())
 		assert.False(t, cfg.Development)
@@ -74,9 +74,38 @@ func TestNewConfig_SameEncodingForEveryLevel(t *testing.T) {
 	}
 }
 
-func TestNewConfig_TracingDropsStacktrace(t *testing.T) {
-	assert.True(t, newConfig("info", Options{Tracing: true}).DisableStacktrace)
-	assert.False(t, newConfig("info", Options{Tracing: false}).DisableStacktrace)
+func TestNew_StacktraceBehavior(t *testing.T) {
+	t.Setenv(env.LogLevel, "info")
+
+	obsCore, logs := observer.New(zapcore.InfoLevel)
+	logger, err := New(zap.WrapCore(func(zapcore.Core) zapcore.Core { return obsCore }))
+	assert.NoError(t, err)
+
+	logger.Error("err without stack")
+	logger.DPanic("dpanic with stack")
+
+	entries := logs.AllUntimed()
+	assert.Len(t, entries, 2)
+	assert.True(t, entries[0].Caller.Defined)
+	assert.Empty(t, entries[0].Stack)
+	assert.NotEmpty(t, entries[1].Stack)
+}
+
+func TestNew_CallerOptionOverridesStacktrace(t *testing.T) {
+	t.Setenv(env.LogLevel, "info")
+
+	obsCore, logs := observer.New(zapcore.InfoLevel)
+	logger, err := New(
+		zap.WrapCore(func(zapcore.Core) zapcore.Core { return obsCore }),
+		zap.AddStacktrace(zapcore.ErrorLevel),
+	)
+	assert.NoError(t, err)
+
+	logger.Error("err with stack")
+
+	entries := logs.AllUntimed()
+	assert.Len(t, entries, 1)
+	assert.NotEmpty(t, entries[0].Stack)
 }
 
 func TestZapLevel(t *testing.T) {
@@ -84,17 +113,9 @@ func TestZapLevel(t *testing.T) {
 	assert.Equal(t, zapcore.InfoLevel, ZapLevel(env.InfoLogLevel))
 	assert.Equal(t, zapcore.WarnLevel, ZapLevel(env.WarnLogLevel))
 	assert.Equal(t, zapcore.ErrorLevel, ZapLevel(env.ErrorLogLevel))
-
-	// Deprecated aliases for direct ZapLevel callers.
-	//lint:ignore SA1019 testing deprecated alias compatibility
-	assert.Equal(t, zapcore.DebugLevel, ZapLevel(env.DevLogLevel))
-	//lint:ignore SA1019 testing deprecated alias compatibility
-	assert.Equal(t, zapcore.InfoLevel, ZapLevel(env.TestLogLevel))
-	//lint:ignore SA1019 testing deprecated alias compatibility
-	assert.Equal(t, zapcore.WarnLevel, ZapLevel(env.ProdLogLevel))
 }
 
 func TestNewConfig_NoSamplingAtDebug(t *testing.T) {
-	assert.Nil(t, newConfig("debug", Options{}).Sampling)
-	assert.NotNil(t, newConfig("info", Options{}).Sampling)
+	assert.Nil(t, newConfig("debug").Sampling)
+	assert.NotNil(t, newConfig("info").Sampling)
 }

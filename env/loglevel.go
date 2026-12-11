@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 )
 
 const (
@@ -29,49 +28,29 @@ const (
 	InfoLogLevel  = "info"
 	WarnLogLevel  = "warn"
 	ErrorLogLevel = "error"
-
-	// Deprecated: use DebugLogLevel/InfoLogLevel/WarnLogLevel.
-	DevLogLevel = "dev"
-	// Deprecated: use DebugLogLevel/InfoLogLevel/WarnLogLevel.
-	TestLogLevel = "test"
-	// Deprecated: use DebugLogLevel/InfoLogLevel/WarnLogLevel.
-	ProdLogLevel = "prod"
 )
 
-var (
-	logLevels           = []string{DebugLogLevel, InfoLogLevel, WarnLogLevel, ErrorLogLevel}
-	deprecatedLogLevels = map[string]string{
-		DevLogLevel:  DebugLogLevel,
-		TestLogLevel: InfoLogLevel,
-		ProdLogLevel: WarnLogLevel,
-	}
-)
+var logLevels = []string{DebugLogLevel, InfoLogLevel, WarnLogLevel, ErrorLogLevel}
 
-// NewLogLevelVar returns the canonical LOG_LEVEL variable: defaults to info.
-// Deliberately not constrained via OneOf: an unknown value must not fail
-// startup — consumers normalize it through GetLogLevel (warn + info fallback),
-// matching pre-OTel releases. Fresh *Var per call so Maps don't alias it.
+// NewLogLevelVar returns the canonical LOG_LEVEL variable: defaults to info
+// and rejects invalid values during SetEnv. Fresh *Var per call so Maps don't
+// alias it.
 func NewLogLevelVar() *Var {
 	return &Var{
 		DefaultValue: InfoLogLevel,
+		OneOf:        slices.Clone(logLevels),
 	}
 }
 
 // GetLogLevel reads LOG_LEVEL and returns one of debug, info, warn or error.
-// It falls back to info when unset or unknown, and maps the deprecated
-// dev, test and prod values. Unknown and deprecated values warn.
+// It falls back to info when unset or unknown, warning on unknown values.
 func GetLogLevel() string {
-	raw := os.Getenv(LogLevel)
-	level := strings.ToLower(strings.TrimSpace(raw))
+	level := os.Getenv(LogLevel)
 	if slices.Contains(logLevels, level) {
 		return level
 	}
-	if mapped, ok := deprecatedLogLevels[level]; ok {
-		fmt.Printf("%s=%q is deprecated, use %q\n", LogLevel, raw, mapped)
-		return mapped
-	}
 	if level != "" {
-		fmt.Printf("no valid %s set (%q), falling back to %s\n", LogLevel, raw, InfoLogLevel)
+		fmt.Printf("no valid %s set (%q), falling back to %s\n", LogLevel, level, InfoLogLevel)
 	}
 	return InfoLogLevel
 }
