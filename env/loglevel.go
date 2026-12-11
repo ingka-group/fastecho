@@ -17,40 +17,37 @@ package env
 import (
 	"fmt"
 	"os"
-
-	"github.com/ingka-group/fastecho/stringutils"
+	"slices"
 )
 
 const (
 	// LogLevel is the environment variable name for the log level.
 	LogLevel = "LOG_LEVEL"
 
-	DevLogLevel  = "dev"
-	TestLogLevel = "test"
-	ProdLogLevel = "prod"
+	DebugLogLevel = "debug"
+	InfoLogLevel  = "info"
+	WarnLogLevel  = "warn"
+	ErrorLogLevel = "error"
 )
 
-var logLevels = []string{DevLogLevel, TestLogLevel, ProdLogLevel}
+var logLevels = []string{DebugLogLevel, InfoLogLevel, WarnLogLevel, ErrorLogLevel}
 
-// NewLogLevelVar returns the canonical LOG_LEVEL variable: defaults to dev.
-// Deliberately not constrained via OneOf: an unknown value must not fail
-// startup — consumers normalize it through GetLogLevel (warn + dev fallback),
-// matching pre-OTel releases. Fresh *Var per call so Maps don't alias it.
+// NewLogLevelVar returns a fresh *Var for LOG_LEVEL so Maps do not alias it.
 func NewLogLevelVar() *Var {
 	return &Var{
-		DefaultValue: DevLogLevel,
+		DefaultValue: InfoLogLevel,
+		OneOf:        slices.Clone(logLevels),
 	}
 }
 
-// GetLogLevel reads LOG_LEVEL, falling back to dev when unset or unknown.
-// A set-but-unknown value warns so the misconfiguration is not silent.
+// GetLogLevel returns LOG_LEVEL, falling back to info (with a warning) if invalid.
 func GetLogLevel() string {
 	level := os.Getenv(LogLevel)
-	if !stringutils.ExistsInSlice(level, logLevels) {
-		if level != "" {
-			fmt.Printf("no valid %s set (%q), falling back to %s\n", LogLevel, level, DevLogLevel)
-		}
-		return DevLogLevel
+	if slices.Contains(logLevels, level) {
+		return level
 	}
-	return level
+	if level != "" {
+		fmt.Printf("no valid %s set (%q), falling back to %s\n", LogLevel, level, InfoLogLevel)
+	}
+	return InfoLogLevel
 }

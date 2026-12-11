@@ -24,34 +24,22 @@ import (
 // ZapLevel maps the log level to a zapcore.Level
 func ZapLevel(level string) zapcore.Level {
 	switch level {
-	case env.ProdLogLevel:
+	case env.ErrorLogLevel:
+		return zapcore.ErrorLevel
+	case env.WarnLogLevel:
 		return zapcore.WarnLevel
-	case env.TestLogLevel:
+	case env.InfoLogLevel:
 		return zapcore.InfoLevel
 	default:
 		return zapcore.DebugLevel
 	}
 }
 
-// New provides a logger with sane defaults for logging to server environments (dev, test, prod)
-// It configures a JSON structured logger that writes info messages to stdout.
-// The level is read from LOG_LEVEL, defaulting to dev when unset or unknown.
-func New() (*zap.Logger, error) {
-	level := env.GetLogLevel()
-
-	var config zap.Config
-	if level == env.ProdLogLevel {
-		config = zap.NewProductionConfig()
-	} else { // TestLogLevel, DevLogLevel
-		config = zap.NewDevelopmentConfig()
-
-		// Custom zap.NewDevelopmentConfig settings
-		config.EncoderConfig = zap.NewProductionEncoderConfig()
-		config.Encoding = "json" // Use structure logging
-	}
-
-	// Override log level based on fastecho logic above
-	config.Level = zap.NewAtomicLevelAt(ZapLevel(level))
+// New returns a JSON logger writing to stdout, configured from LOG_LEVEL
+// (defaulting to info). Pass zap options to override defaults.
+func New(opts ...zap.Option) (*zap.Logger, error) {
+	config := zap.NewProductionConfig()
+	config.Level = zap.NewAtomicLevelAt(ZapLevel(env.GetLogLevel()))
 
 	// Use lowercase to prevent flakiness in log coloring in common tooling like Loki.
 	config.EncoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
@@ -62,10 +50,6 @@ func New() (*zap.Logger, error) {
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
 
-	zapLogger, err := config.Build()
-	if err != nil {
-		return nil, err
-	}
-
-	return zapLogger, nil
+	buildOpts := append([]zap.Option{zap.AddStacktrace(zapcore.DPanicLevel)}, opts...)
+	return config.Build(buildOpts...)
 }

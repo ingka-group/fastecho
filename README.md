@@ -153,13 +153,17 @@ Environment variables are read by default from the environment or from a `.env` 
 
 Fastecho defines the following env vars internally:
 
-| Variable            | Default                 | Notes                         |
-|---------------------|-------------------------|-------------------------------|
-| `HOSTNAME`          | `localhost`             | Server hostname               |
-| `PORT`              | `8080`                  | Server port                   |
-| `SWAGGER_UI_TITLE`  | `FastEcho Service`      | Title for Swagger UI          |
-| `SWAGGER_JSON_PATH` | `/swagger/swagger.json` | Path to swagger.json          |
-| `LOG_LEVEL`         | `dev`                   | One of: `dev`, `test`, `prod` |
+| Variable            | Default                 | Notes                                    |
+|---------------------|-------------------------|------------------------------------------|
+| `HOSTNAME`          | `localhost`             | Server hostname                          |
+| `PORT`              | `8080`                  | Server port                              |
+| `SWAGGER_UI_TITLE`  | `FastEcho Service`      | Title for Swagger UI                     |
+| `SWAGGER_JSON_PATH` | `/swagger/swagger.json` | Path to swagger.json                     |
+| `LOG_LEVEL`         | `info`                  | One of: `debug`, `info`, `warn`, `error` |
+
+Invalid `LOG_LEVEL` values fail startup. The level also sets gorm's log level: `debug` logs every query, `info` and `warn` log slow queries and warnings, `error` logs errors only.
+
+Every level writes the same JSON lines to stdout with a `caller` field. Stack traces are omitted on `error` logs and kept from `dpanic` upward (`dpanic`, `panic`, `fatal`). Recovered panics still log their `stack`.
 
 You can define additional env vars via `ExtraEnvs` in the config. These are merged with the defaults and loaded automatically when `Run()` or `Initialize()` is called:
 ```go

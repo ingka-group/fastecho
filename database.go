@@ -97,8 +97,6 @@ func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
 		lifetime = time.Hour
 	}
 
-	// Normalized read: an unknown LOG_LEVEL warns and falls back to dev instead
-	// of failing NewDB.
 	logLevel := env.GetLogLevel()
 
 	dbConf := &dbConfig{
@@ -160,15 +158,16 @@ type dbConfig struct {
 	QueryExecMode   string
 }
 
-// gormLogLevel maps a log level string to a gorm logger.LogLevel.
+// gormLogLevel maps LOG_LEVEL to gorm's level, shifted up because gorm's Info
+// logs every SQL query.
 func gormLogLevel(level string) (logger.LogLevel, string) {
 	switch level {
-	case env.ProdLogLevel:
-		return logger.Error, "error"
-	case env.TestLogLevel:
+	case env.DebugLogLevel:
+		return logger.Info, "info"
+	case env.InfoLogLevel, env.WarnLogLevel:
 		return logger.Warn, "warn"
 	default:
-		return logger.Info, "info"
+		return logger.Error, "error"
 	}
 }
 

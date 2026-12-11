@@ -249,8 +249,6 @@ func (s *server) loadEnv(cfg *Config) error {
 
 // setupLogger builds the zap logger and reports the resolved log level.
 func (s *server) setupLogger() error {
-	// Normalized read (warn + dev fallback on unknown values) — the same value
-	// echozap.New builds the logger from, so the banner cannot disagree with it.
 	logLevel := env.GetLogLevel()
 	logger, err := echozap.New()
 	if err != nil {
