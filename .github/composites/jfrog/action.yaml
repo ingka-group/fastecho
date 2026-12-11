@@ -53,9 +53,3 @@ runs:
 
         # Publish the package to the <GO_DEPLOY_REPO> repository in Artifactory.
         jf go-publish --build-name=$BUILD_NAME --build-number=$VERSION $VERSION
-
-    - name: Discard Old Builds in Artifactory
-      if: ${{ success() && inputs.version != '' }}
-      shell: bash
-      run: |
-        jf rt bdi c --max-builds=5
