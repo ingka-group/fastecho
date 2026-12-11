@@ -28,9 +28,9 @@ import (
 	"syscall"
 	"time"
 
+	echootel "github.com/labstack/echo-otel/v4"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
 	"go.opentelemetry.io/otel/metric"
 	"go.uber.org/zap"
 
@@ -349,7 +349,7 @@ func (s *server) middlewares(cfg *Config) {
 	// 1. Safety net, outermost: catches panics thrown by the middlewares
 	// themselves. Handler panics are caught by the inner recover (registered
 	// last), which still sees the span and correlation context; by the time a
-	// panic unwinds to this layer otelecho has restored the pre-request
+	// panic unwinds to this layer echootel has restored the pre-request
 	// context, so this logs bare.
 	s.Echo.Use(middleware.RecoverWithConfig(middleware.RecoverConfig{
 		DisablePrintStack: true,
@@ -371,14 +371,14 @@ func (s *server) middlewares(cfg *Config) {
 		Generator: fctx.NewRequestID,
 	}))
 
-	// 3. otelecho trace + metrics, registered only when a signal is on.
+	// 3. echootel trace + metrics, registered only when a signal is on.
+	// ServerName is left blank so server.address comes from the request Host.
 	if !cfg.Opts.Tracing.Skip || !cfg.Opts.Metrics.Skip {
-		s.Echo.Use(otelecho.Middleware(
-			"", // Left blank as it derives server.address from the request Host
-			otelecho.WithTracerProvider(s.Providers.TracerProvider),
-			otelecho.WithMeterProvider(s.Providers.MeterProvider),
-			otelecho.WithSkipper(skip),
-		))
+		s.Echo.Use(echootel.NewMiddlewareWithConfig(echootel.Config{
+			TracerProvider: s.Providers.TracerProvider,
+			MeterProvider:  s.Providers.MeterProvider,
+			Skipper:        skip,
+		}))
 	}
 
 	// 4. fctx: enriches the request logger + sets fastecho.request_id on the span.

@@ -69,6 +69,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 
 			start := time.Now()
 
+			// Returned below as well, so the trace middleware records it on the span.
 			err := next(c)
 			if err != nil {
 				c.Error(err)
@@ -93,7 +94,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			// dropped, and this keeps that hot path allocation-free.
 			ce := log.Check(lvl, msg)
 			if ce == nil {
-				return nil
+				return err
 			}
 
 			fields := append(fctx.Fields(req.Context()),
@@ -118,7 +119,7 @@ func ZapLoggerMiddlewareWithConfig(log *zap.Logger, config ZapLoggerMiddlewareCo
 			}
 			ce.Write(fields...)
 
-			return nil
+			return err
 		}
 	}
 }

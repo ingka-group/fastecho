@@ -231,7 +231,7 @@ exporter, endpoint): one source of truth per setting.
 | Concern                     | Package                                                                                                        |
 |-----------------------------|----------------------------------------------------------------------------------------------------------------|
 | SDK + API                   | [`go.opentelemetry.io/otel`](https://pkg.go.dev/go.opentelemetry.io/otel)                                      |
-| HTTP server spans + metrics | [`otelecho`](https://pkg.go.dev/go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho) |
+| HTTP server spans + metrics | [`echo-otel/v4`](https://pkg.go.dev/github.com/labstack/echo-otel/v4)                                          |
 | Env-driven exporters        | [`autoexport`](https://pkg.go.dev/go.opentelemetry.io/contrib/exporters/autoexport)                            |
 | Go runtime metrics          | [`instrumentation/runtime`](https://pkg.go.dev/go.opentelemetry.io/contrib/instrumentation/runtime)            |
 | Outbound client transport   | [`otelhttp`](https://pkg.go.dev/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp)                 |

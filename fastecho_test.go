@@ -29,11 +29,11 @@ import (
 	"testing"
 	"time"
 
+	echootel "github.com/labstack/echo-otel/v4"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	metricnoop "go.opentelemetry.io/otel/metric/noop"
@@ -373,14 +373,14 @@ func TestSetupTelemetry_CreatesWorkerFailureCounter(t *testing.T) {
 	assert.NotNil(t, s.workerFailures, "counter created with the providers, not on the serve path")
 }
 
-// TestOtelecho_RecordsRoutePattern exercises otelecho directly with a recorder.
-func TestOtelecho_RecordsRoutePattern(t *testing.T) {
+// TestEchootel_RecordsRoutePattern exercises echootel directly with a recorder.
+func TestEchootel_RecordsRoutePattern(t *testing.T) {
 	rec := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
 	t.Cleanup(func() { _ = tp.Shutdown(gocontext.Background()) })
 
 	e := echo.New()
-	e.Use(otelecho.Middleware("test", otelecho.WithTracerProvider(tp)))
+	e.Use(echootel.NewMiddlewareWithConfig(echootel.Config{ServerName: "test", TracerProvider: tp}))
 	e.GET("/widgets/:id", func(c echo.Context) error { return c.String(200, "ok") })
 
 	r := httptest.NewRecorder()
@@ -554,6 +554,37 @@ func TestPanic_ProducesAccessLogMetricAndCorrelatedRecoverLog(t *testing.T) {
 	assert.Equal(t, codes.Error, spans[0].Status().Code, "panicking request span carries the error status")
 }
 
+// The access log handles a handler error itself, so the server span must still
+// get the error text: it is the only reason a trace shows for a 5xx.
+func TestHandlerError_SetsSpanStatusMessage(t *testing.T) {
+	rec := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
+	t.Cleanup(func() { _ = tp.Shutdown(gocontext.Background()) })
+
+	core, logs := observer.New(zapcore.DebugLevel)
+	s := &server{
+		Echo:      echo.New(),
+		Logger:    zap.New(core),
+		Providers: &telemetry.Providers{TracerProvider: tp, MeterProvider: sdkmetric.NewMeterProvider()},
+	}
+	s.middlewares(&Config{})
+	s.Echo.GET("/fail", func(c echo.Context) error {
+		return echo.NewHTTPError(http.StatusInternalServerError, "context canceled")
+	})
+
+	r := httptest.NewRecorder()
+	s.Echo.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/fail", nil))
+
+	require.Equal(t, http.StatusInternalServerError, r.Code)
+	assert.JSONEq(t, `{"message":"context canceled"}`, r.Body.String(), "the error response is written once")
+	assert.Len(t, logs.FilterMessage("Server error").All(), 1)
+
+	spans := rec.Ended()
+	require.Len(t, spans, 1)
+	assert.Equal(t, codes.Error, spans[0].Status().Code)
+	assert.Equal(t, "code=500, message=context canceled", spans[0].Status().Description)
+}
+
 func TestServerSpan_CarriesRequestID(t *testing.T) {
 	rec := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
@@ -561,7 +592,7 @@ func TestServerSpan_CarriesRequestID(t *testing.T) {
 
 	e := echo.New()
 	e.Use(middleware.RequestIDWithConfig(middleware.RequestIDConfig{Generator: fctx.NewRequestID}))
-	e.Use(otelecho.Middleware("test", otelecho.WithTracerProvider(tp)))
+	e.Use(echootel.NewMiddlewareWithConfig(echootel.Config{ServerName: "test", TracerProvider: tp}))
 	e.Use(fctx.Middleware(zap.NewNop(), tp.Tracer("t")))
 	e.GET("/x", func(c echo.Context) error { return c.String(200, "ok") })
 

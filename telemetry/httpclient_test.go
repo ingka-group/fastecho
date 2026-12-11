@@ -21,10 +21,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	echootel "github.com/labstack/echo-otel/v4"
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -82,10 +82,10 @@ func TestRoundTrip_PropagatesTraceAndRequestID(t *testing.T) {
 	tp := sdktrace.NewTracerProvider()
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
 
-	// Downstream fastecho-like server: otelecho continues the inbound trace and
+	// Downstream fastecho-like server: echootel continues the inbound trace and
 	// echoes the request id + the trace id it saw.
 	e := echo.New()
-	e.Use(otelecho.Middleware("downstream", otelecho.WithTracerProvider(tp)))
+	e.Use(echootel.NewMiddlewareWithConfig(echootel.Config{ServerName: "downstream", TracerProvider: tp}))
 	e.GET("/echo", func(c echo.Context) error {
 		sc := trace.SpanContextFromContext(c.Request().Context())
 		return c.JSON(200, map[string]string{

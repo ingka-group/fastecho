@@ -94,7 +94,7 @@ func TestAccessLog_5xxCarriesTraceIDAndError(t *testing.T) {
 	})
 
 	e := echo.New()
-	// Seed a span context, as otelecho would, so Fields(ctx) yields trace_id.
+	// Seed a span context, as echootel would, so Fields(ctx) yields trace_id.
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			ctx := trace.ContextWithSpanContext(c.Request().Context(), sc)
