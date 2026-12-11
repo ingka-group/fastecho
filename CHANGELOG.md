@@ -7,12 +7,25 @@ minor releases may include breaking changes.
 
 ## v0.18.0
 
+### Added
+
+- `fastechodb` package:
+  - `fastechodb.NewPostgres(opts...)` (configured by the same `DB_*` env vars as the former `NewDB`), `fastechodb.OpenPostgres(dsn, opts...)`, and `fastechodb.PostgresDSN(extra...)`. Default slow-query threshold `200ms`.
+  - `fastechodb.NewBigQuery(projectID, dataset, opts...)` and `fastechodb.OpenBigQuery(dsn, opts...)`. Default slow-query threshold `2s`.
+  - Options `fastechodb.WithLogSlowQueries`, `fastechodb.WithLogger`, `fastechodb.WithGormConfig`, and `fastechodb.WithTracing`. Uses a JSON gorm logger on zap with `trace_id`, `span_id`, `request_id`, `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes). Slow queries log as `warn`, failed queries as `error`, and with `debug` every query logs.
+  - DB query spans: `fastechodb.NewPostgres`, `fastechodb.OpenPostgres`, `fastechodb.NewBigQuery`, and `fastechodb.OpenBigQuery` add an OpenTelemetry span per query whose context holds a span, with the SQL and its values (cut to 2048 bytes) and `db.system.name`. Turn off with `fastechodb.WithTracing(false)`. If you also register `gorm.io/plugin/opentelemetry` (or your own tracing callbacks), pass `fastechodb.WithTracing(false)` or you get two spans per query.
+
 ### Changed
 
 - Startup output is now emitted as structured JSON lines via zap (`internal/startuplog`), always at `info` level so startup configuration and restarts are visible even when `LOG_LEVEL` is `prod`/`warn`/`error`.
 - The routes section logs the sorted routes as a JSON array under `routes` on one line instead of one plain-text line per route.
 - Echo's `⇨ http server started on ...` line is hidden, and incidental plain-text boot notices (missing `.env`, "Registering plugin routes") are removed.
 - `telemetry.Providers.PrintConfiguration` is replaced by `Info()`, and `router.Router.PrintRoutes` by `SortedRoutes(e)` so sub-packages return data and `fastecho` owns startup logging.
+
+### Removed
+
+- `fastecho.NewDB`: use `fastechodb.NewPostgres()` (or pass `fastechodb.WithGormConfig(cfg)`). Unlike `NewDB`, `fastechodb.NewPostgres` logs JSON through zap, logs slow queries (`>200ms`) as `warn` even in `prod`, and traces queries by default.
+- `DB_QUERY_EXEC_MODE`: pass `"default_query_exec_mode=<mode>"` to `fastechodb.PostgresDSN` and open with `fastechodb.OpenPostgres`.
 
 ## v0.17.0
 
