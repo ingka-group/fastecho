@@ -38,13 +38,8 @@ func ZapLevel(level string) zapcore.Level {
 // New returns a JSON logger writing to stdout, configured from LOG_LEVEL
 // (defaulting to info). Pass zap options to override defaults.
 func New(opts ...zap.Option) (*zap.Logger, error) {
-	buildOpts := append([]zap.Option{zap.AddStacktrace(zapcore.DPanicLevel)}, opts...)
-	return newConfig(env.GetLogLevel()).Build(buildOpts...)
-}
-
-func newConfig(level string) zap.Config {
 	config := zap.NewProductionConfig()
-	config.Level = zap.NewAtomicLevelAt(ZapLevel(level))
+	config.Level = zap.NewAtomicLevelAt(ZapLevel(env.GetLogLevel()))
 
 	// Use lowercase to prevent flakiness in log coloring in common tooling like Loki.
 	config.EncoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
@@ -55,5 +50,6 @@ func newConfig(level string) zap.Config {
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
 
-	return config
+	buildOpts := append([]zap.Option{zap.AddStacktrace(zapcore.DPanicLevel)}, opts...)
+	return config.Build(buildOpts...)
 }

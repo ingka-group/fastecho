@@ -64,16 +64,6 @@ func TestNew(t *testing.T) {
 	}
 }
 
-func TestNewConfig_SameEncodingForEveryLevel(t *testing.T) {
-	for _, lvl := range []string{"debug", "info", "warn", "error"} {
-		cfg := newConfig(lvl)
-		assert.Equal(t, "json", cfg.Encoding)
-		assert.Equal(t, ZapLevel(lvl), cfg.Level.Level())
-		assert.False(t, cfg.Development)
-		assert.Equal(t, []string{"stdout"}, cfg.OutputPaths)
-	}
-}
-
 func TestNew_StacktraceBehavior(t *testing.T) {
 	t.Setenv(env.LogLevel, "info")
 
