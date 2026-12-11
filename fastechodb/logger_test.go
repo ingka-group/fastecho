@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package db
+package fastechodb
 
 import (
 	"context"
@@ -155,7 +155,7 @@ func TestLogger_CallerPointsToQueryCallSite(t *testing.T) {
 	require.Equal(t, 1, logs.Len())
 	caller, _ := logs.All()[0].ContextMap()["caller"].(string)
 	assert.Contains(t, caller, "logger_test.go:")
-	assert.NotContains(t, caller, "db/logger.go:")
+	assert.NotContains(t, caller, "fastechodb/logger.go:")
 }
 
 func TestLogger_NilZapDoesNotPanic(t *testing.T) {

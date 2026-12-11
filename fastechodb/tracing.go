@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package db
+package fastechodb
 
 import (
 	"context"
@@ -33,7 +33,7 @@ import (
 )
 
 const (
-	instrumentationName = "github.com/ingka-group/fastecho/db"
+	instrumentationName = "github.com/ingka-group/fastecho/fastechodb"
 	spanKey             = "fastecho:span"
 	parentKey           = "fastecho:parent"
 )

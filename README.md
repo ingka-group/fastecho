@@ -13,8 +13,8 @@ if err != nil {
 }
 
 // set up a DB and pass it to handler as you like
-// optionally you can pass db.Option values (e.g. db.WithGormConfig, db.WithLogSlowQueries)
-db, err := postgres.New()
+// optionally you can pass fastechodb.Option values (e.g. fastechodb.WithGormConfig, fastechodb.WithLogSlowQueries)
+db, err := fastechodb.NewPostgres()
 if err != nil {
     log.Fatalf("failed to connect to the database: %s", err)
 }
@@ -245,7 +245,7 @@ Full env reference: [OpenTelemetry SDK environment variables](https://openteleme
 | Layer                 | How                                   | Effort              |
 |-----------------------|---------------------------------------|---------------------|
 | HTTP requests         | Automatic via middleware              | Zero config         |
-| Database (GORM)       | `postgres.New` / `bigquery.New`       | Zero config         |
+| Database (GORM)       | `fastechodb.NewPostgres` / `fastechodb.NewBigQuery` | Zero config         |
 | Service functions     | `telemetry.StartSpan(ctx)`            | 2 lines             |
 | Functions without ctx | `telemetry.SpanFunc(ctx, name, fn)`   | 3 lines             |
 | Outbound HTTP         | `telemetry.WrapClient(c)`             | Wrap your client    |
@@ -280,7 +280,7 @@ client := telemetry.WrapClient(&http.Client{Timeout: 5 * time.Second})
 resp, err := client.Do(req.WithContext(ctx))
 ```
 
-Database tracing: `postgres.New` and `bigquery.New` add one span per query, with the SQL and its values inlined (cut to 2048 bytes) and `db.system.name` set to `postgresql` or `bigquery`. A query only gets a span when its context already holds one. Turn it off with `db.WithTracing(false)`. The deprecated `fastecho.NewDB` does not trace. If you also register `gorm.io/plugin/opentelemetry` (or your own tracing callbacks), pass `db.WithTracing(false)` or you get two spans per query.
+Database tracing: `fastechodb.NewPostgres` and `fastechodb.NewBigQuery` add one span per query, with the SQL and its values inlined (cut to 2048 bytes) and `db.system.name` set to `postgresql` or `bigquery`. A query only gets a span when its context already holds one. Turn it off with `fastechodb.WithTracing(false)`. If you also register `gorm.io/plugin/opentelemetry` (or your own tracing callbacks), pass `fastechodb.WithTracing(false)` or you get two spans per query.
 
 **Important:** Always pass context to GORM queries (`db.WithContext(ctx).Find(...)`) so DB spans attach to the request trace.
 
@@ -294,38 +294,32 @@ the full list of breaking changes and migration steps.
 Fastecho opens `gorm` databases for Postgres and BigQuery. Both constructors set a JSON gorm logger that writes through zap, with `trace_id`, `span_id` and `request_id` from the query's context.
 
 ```go
-import (
-    "github.com/ingka-group/fastecho/db"
-    "github.com/ingka-group/fastecho/db/bigquery"
-    "github.com/ingka-group/fastecho/db/postgres"
-)
+import "github.com/ingka-group/fastecho/fastechodb"
 
-pg, err := postgres.New()                                    // DB_* env vars + pool + goose migrations
-pg, err = postgres.Open(dsn)                                 // explicit DSN + pool + goose migrations
-bq, err := bigquery.New("my-project", "my_dataset")
-bq, err = bigquery.Open("bigquery://my-project/EU/my_dataset")
-pg, err = postgres.New(db.WithLogSlowQueries(time.Second))    // with options
+pg, err := fastechodb.NewPostgres()                                        // DB_* env vars + pool + goose migrations
+pg, err = fastechodb.OpenPostgres(dsn)                                     // explicit DSN + pool + goose migrations
+bq, err := fastechodb.NewBigQuery("my-project", "my_dataset")
+bq, err = fastechodb.OpenBigQuery("bigquery://my-project/EU/my_dataset")
+pg, err = fastechodb.NewPostgres(fastechodb.WithLogSlowQueries(time.Second)) // with options
 ```
 
-- `postgres.New(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
-- `postgres.Open(dsn, opts...)` opens an explicit Postgres DSN, configures the connection pool from the `DB_*` pool env vars, and runs `goose` migrations under `db/migrations`. Use `postgres.DSN(extra...)` to start from the `DB_*` DSN and append extra pgx parameters (for example `postgres.DSN("default_query_exec_mode=cache_describe")`).
-- `bigquery.New(projectID, dataset, opts...)` requires both a project id and a dataset.
-- `bigquery.Open(dsn, opts...)` opens any BigQuery DSN (for example, to pass a location or emulator endpoint).
+- `fastechodb.NewPostgres(opts...)` reads the `DB_*` env vars (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_READ_WRITE_USER`, `DB_READ_WRITE_PASSWORD`, `DB_SSL_MODE`, `DB_MAX_OPEN_CONNECTIONS`, `DB_MAX_IDLE_CONNECTIONS`, `DB_CONNECTION_MAX_LIFETIME`). It runs the `goose` migrations under `db/migrations` in the root of your folder.
+- `fastechodb.OpenPostgres(dsn, opts...)` opens an explicit Postgres DSN, configures the connection pool from the `DB_*` pool env vars, and runs `goose` migrations under `db/migrations`. Use `fastechodb.PostgresDSN(extra...)` to start from the `DB_*` DSN and append extra pgx parameters (for example `fastechodb.PostgresDSN("default_query_exec_mode=cache_describe")`).
+- `fastechodb.NewBigQuery(projectID, dataset, opts...)` requires both a project id and a dataset.
+- `fastechodb.OpenBigQuery(dsn, opts...)` opens any BigQuery DSN (for example, to pass a location or emulator endpoint).
 
 Options:
 
-| Option                       | Effect                                                                      |
-|------------------------------|-----------------------------------------------------------------------------|
-| `db.WithLogSlowQueries(d)`   | Log queries slower than `d` as `slow query`. `0` turns it off.              |
-| `db.WithLogger(z)`           | Log through your `*zap.Logger` instead of a new `echozap` one.              |
-| `db.WithGormConfig(cfg)`     | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
-| `db.WithTracing(false)`      | Turn off the span per query (on by default).                                |
+| Option                             | Effect                                                                      |
+|------------------------------------|-----------------------------------------------------------------------------|
+| `fastechodb.WithLogSlowQueries(d)` | Log queries slower than `d` as `slow query`. `0` turns it off.              |
+| `fastechodb.WithLogger(z)`         | Log through your `*zap.Logger` instead of a new `echozap` one.              |
+| `fastechodb.WithGormConfig(cfg)`   | Pass a custom `*gorm.Config`. When `cfg.Logger` is set, fastecho keeps it.  |
+| `fastechodb.WithTracing(false)`    | Turn off the span per query (on by default).                                |
 
 Default slow-query thresholds: Postgres `200ms`, BigQuery `2s`.
 
 The gorm log level follows the zap level: `debug` logs every query (`query`), `info` and `warn` log slow queries (`slow query`) and errors, `error` logs errors only (`query failed`). `gorm.ErrRecordNotFound` is not logged as an error. Each line has `caller`, `elapsed_ms`, `rows` and `sql` (cut to 2048 bytes).
-
-`fastecho.NewDB` is deprecated: use `postgres.New`.
 
 ## Background workers
 

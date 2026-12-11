@@ -12,8 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package db opens gorm databases that log JSON through zap.
-package db
+package fastechodb
 
 import (
 	"context"

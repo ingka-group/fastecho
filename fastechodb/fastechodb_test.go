@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package db
+package fastechodb
 
 import (
 	"context"
@@ -31,14 +31,14 @@ import (
 )
 
 func TestOpen_UsesFastechoLoggerByDefault(t *testing.T) {
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithLogger(zap.NewNop()))
+	gdb, err := open(tests.DummyDialector{}, time.Second, WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	assert.IsType(t, &gormLogger{}, gdb.Config.Logger)
 }
 
 func TestOpen_KeepsCallerLogger(t *testing.T) {
 	own := logger.Discard
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: own, DisableAutomaticPing: true}))
+	gdb, err := open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: own, DisableAutomaticPing: true}))
 	require.NoError(t, err)
 	assert.Equal(t, own, gdb.Config.Logger)
 }
@@ -70,7 +70,7 @@ func TestOpen_DoesNotMutateCallerConfigMaps(t *testing.T) {
 		Plugins: map[string]gorm.Plugin{},
 	}
 
-	gdb, err := Open(mutatingDialector{}, time.Second, WithGormConfig(cfg), WithLogger(zap.NewNop()))
+	gdb, err := open(mutatingDialector{}, time.Second, WithGormConfig(cfg), WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	require.NoError(t, gdb.Use(noopPlugin{}))
 
@@ -83,49 +83,50 @@ func TestOpen_DoesNotMutateCallerConfigMaps(t *testing.T) {
 
 func TestOpen_DoesNotMutateCallerConfig(t *testing.T) {
 	cfg := &gorm.Config{DisableAutomaticPing: true}
-	_, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(cfg), WithLogger(zap.NewNop()))
+	_, err := open(tests.DummyDialector{}, time.Second, WithGormConfig(cfg), WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	assert.Nil(t, cfg.Logger)
 }
 
 func TestOpen_WithNilGormConfigIsNoOp(t *testing.T) {
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(nil), WithLogger(zap.NewNop()))
+	gdb, err := open(tests.DummyDialector{}, time.Second, WithGormConfig(nil), WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	assert.IsType(t, &gormLogger{}, gdb.Config.Logger)
 }
 
 func TestOpen_LogSlowQueriesOption(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
-	gdb, err := Open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithLogSlowQueries(time.Nanosecond))
+	gdb, err := open(tests.DummyDialector{}, time.Hour, WithLogger(zap.New(core)), WithLogSlowQueries(time.Nanosecond))
 	require.NoError(t, err)
 	gdb.Config.Logger.Trace(context.Background(), time.Now().Add(-time.Millisecond), func() (string, int64) { return "SELECT 1", 0 }, nil)
 	assert.Equal(t, 1, logs.FilterMessage("slow query").Len())
 
-	got, ok := SlowQueryThreshold(gdb)
+	got, ok := slowQueryThreshold(gdb)
 	assert.True(t, ok)
 	assert.Equal(t, time.Nanosecond, got)
 }
 
 func TestSlowQueryThreshold_CallerLogger(t *testing.T) {
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: logger.Discard, DisableAutomaticPing: true}))
+	gdb, err := open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{Logger: logger.Discard, DisableAutomaticPing: true}))
 	require.NoError(t, err)
-	_, ok := SlowQueryThreshold(gdb)
+	_, ok := slowQueryThreshold(gdb)
 	assert.False(t, ok)
 }
 
 func TestOpen_IgnoresNilOption(t *testing.T) {
-	_, err := Open(tests.DummyDialector{}, time.Second, nil, WithLogger(zap.NewNop()))
+	_, err := open(tests.DummyDialector{}, time.Second, nil, WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 }
 
 func TestSlowQueryThreshold_NilDB(t *testing.T) {
-	d, ok := SlowQueryThreshold(nil)
+	d, ok := slowQueryThreshold(nil)
 	assert.False(t, ok)
 	assert.Zero(t, d)
 }
+
 func TestOpen_TracesByDefault(t *testing.T) {
 	rec := recordSpans(t)
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{DryRun: true, DisableAutomaticPing: true}), WithLogger(zap.NewNop()))
+	gdb, err := open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{DryRun: true, DisableAutomaticPing: true}), WithLogger(zap.NewNop()))
 	require.NoError(t, err)
 	ctx, parent := requestContext(t)
 	gdb.WithContext(ctx).Exec("SELECT 1")
@@ -134,7 +135,7 @@ func TestOpen_TracesByDefault(t *testing.T) {
 
 func TestOpen_WithTracingFalse(t *testing.T) {
 	rec := recordSpans(t)
-	gdb, err := Open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{DryRun: true, DisableAutomaticPing: true}), WithLogger(zap.NewNop()), WithTracing(false))
+	gdb, err := open(tests.DummyDialector{}, time.Second, WithGormConfig(&gorm.Config{DryRun: true, DisableAutomaticPing: true}), WithLogger(zap.NewNop()), WithTracing(false))
 	require.NoError(t, err)
 	ctx, parent := requestContext(t)
 	gdb.WithContext(ctx).Exec("SELECT 1")

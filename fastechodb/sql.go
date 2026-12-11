@@ -12,20 +12,25 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package fastecho
+package fastechodb
 
 import (
-	"gorm.io/gorm"
-
-	"github.com/ingka-group/fastecho/db"
-	"github.com/ingka-group/fastecho/db/postgres"
+	"unicode/utf8"
 )
 
-// NewDB creates a new *gorm.DB configured through the DB_* environment
-// variables. It also runs any goose migrations found under db/migrations
-// before returning. It does not trace queries.
-//
-// Deprecated: use postgres.New.
-func NewDB(cfg *gorm.Config) (*gorm.DB, error) {
-	return postgres.New(db.WithGormConfig(cfg), db.WithTracing(false))
+// Tempo stores at most 2048 bytes per attribute, and a batch insert or update
+// with inline values can be megabytes, so the SQL in logs and spans is cut.
+const maxQueryBytes = 2048
+
+func truncateSQL(q string) string {
+	if len(q) <= maxQueryBytes {
+		return q
+	}
+
+	end := maxQueryBytes
+	for end > 0 && !utf8.RuneStart(q[end]) {
+		end--
+	}
+
+	return q[:end]
 }

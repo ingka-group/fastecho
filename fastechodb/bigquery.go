@@ -12,8 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package bigquery opens a gorm database on Google BigQuery.
-package bigquery
+package fastechodb
 
 import (
 	"errors"
@@ -26,32 +25,31 @@ import (
 	"gorm.io/driver/bigquery"
 	"gorm.io/gorm"
 
-	"github.com/ingka-group/fastecho/db"
 	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
-// DefaultSlowQueryThreshold is the slow-query threshold when no db.WithLogSlowQueries is given.
-const DefaultSlowQueryThreshold = 2 * time.Second
+// DefaultBigQuerySlowQueryThreshold is the slow-query threshold for BigQuery when no WithLogSlowQueries is given.
+const DefaultBigQuerySlowQueryThreshold = 2 * time.Second
 
-// New opens a gorm database on BigQuery project projectID and dataset.
-func New(projectID, dataset string, opts ...db.Option) (*gorm.DB, error) {
-	d, err := dsn(projectID, dataset)
+// NewBigQuery opens a gorm database on BigQuery project projectID and dataset.
+func NewBigQuery(projectID, dataset string, opts ...Option) (*gorm.DB, error) {
+	d, err := bigQueryDSN(projectID, dataset)
 	if err != nil {
 		return nil, err
 	}
 
-	return Open(d, opts...)
+	return OpenBigQuery(d, opts...)
 }
 
-// Open opens a gorm database on BigQuery using a full DSN (for example, to set
-// a location or emulator endpoint).
-func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
-	projectID, dataset, err := parseDSN(rawDSN)
+// OpenBigQuery opens a gorm database on BigQuery using a full DSN (for example,
+// to set a location or emulator endpoint).
+func OpenBigQuery(rawDSN string, opts ...Option) (*gorm.DB, error) {
+	projectID, dataset, err := parseBigQueryDSN(rawDSN)
 	if err != nil {
 		return nil, err
 	}
 
-	gdb, err := db.Open(bigquery.Open(rawDSN), DefaultSlowQueryThreshold, opts...)
+	gdb, err := open(bigquery.Open(rawDSN), DefaultBigQuerySlowQueryThreshold, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +58,7 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 		zap.String("project", projectID),
 		zap.String("dataset", dataset),
 	}
-	if t, ok := db.SlowQueryThreshold(gdb); ok {
+	if t, ok := slowQueryThreshold(gdb); ok {
 		fields = append(fields, zap.String("slow_query_threshold", t.String()))
 	} else {
 		fields = append(fields, zap.String("gorm_logger", "custom"))
@@ -70,40 +68,40 @@ func Open(rawDSN string, opts ...db.Option) (*gorm.DB, error) {
 	return gdb, nil
 }
 
-func dsn(projectID, dataset string) (string, error) {
+func bigQueryDSN(projectID, dataset string) (string, error) {
 	if projectID == "" {
-		return "", errors.New("bigquery: project id is empty")
+		return "", errors.New("fastechodb: bigquery project id is empty")
 	}
 	if dataset == "" {
-		return "", errors.New("bigquery: dataset is empty")
+		return "", errors.New("fastechodb: bigquery dataset is empty")
 	}
 	return fmt.Sprintf("bigquery://%s/%s", projectID, dataset), nil
 }
 
-func parseDSN(raw string) (projectID, dataset string, err error) {
+func parseBigQueryDSN(raw string) (projectID, dataset string, err error) {
 	if raw == "" {
-		return "", "", errors.New("bigquery: dsn is empty")
+		return "", "", errors.New("fastechodb: bigquery dsn is empty")
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", "", fmt.Errorf("bigquery: invalid dsn: %w", err)
+		return "", "", fmt.Errorf("fastechodb: invalid bigquery dsn: %w", err)
 	}
 	if u.Scheme != "bigquery" {
-		return "", "", fmt.Errorf("bigquery: invalid dsn scheme %q, expected \"bigquery\"", u.Scheme)
+		return "", "", fmt.Errorf("fastechodb: invalid bigquery dsn scheme %q, expected \"bigquery\"", u.Scheme)
 	}
 	if u.Hostname() == "" {
-		return "", "", errors.New("bigquery: project id is empty")
+		return "", "", errors.New("fastechodb: bigquery project id is empty")
 	}
 	if u.Path == "" {
-		return "", "", errors.New("bigquery: dsn path is empty")
+		return "", "", errors.New("fastechodb: bigquery dsn path is empty")
 	}
 	fields := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
 	if len(fields) > 2 {
-		return "", "", errors.New("bigquery: invalid dsn path")
+		return "", "", errors.New("fastechodb: invalid bigquery dsn path")
 	}
 	dataset = fields[len(fields)-1]
 	if dataset == "" {
-		return "", "", errors.New("bigquery: dataset is empty")
+		return "", "", errors.New("fastechodb: bigquery dataset is empty")
 	}
 	return u.Hostname(), dataset, nil
 }

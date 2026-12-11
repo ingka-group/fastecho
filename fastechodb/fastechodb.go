@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package db
+// Package fastechodb opens gorm databases that log JSON through zap and trace
+// queries with OpenTelemetry.
+package fastechodb
 
 import (
 	"maps"
@@ -31,7 +33,7 @@ type options struct {
 	tracing            bool
 }
 
-// Option changes how Open sets up the database.
+// Option changes how database constructors set up the database.
 type Option func(*options)
 
 // WithLogSlowQueries logs queries slower than threshold as warnings. 0 disables slow-query logging.
@@ -55,13 +57,12 @@ func WithTracing(enabled bool) Option {
 	return func(o *options) { o.tracing = enabled }
 }
 
-// Open opens a gorm database. When no custom gorm logger is provided via
+// open opens a gorm database. When no custom gorm logger is provided via
 // WithGormConfig, it sets a JSON logger on zap with defaultSlowQueryThreshold,
 // unless WithLogSlowQueries overrides it.
 // Each query whose context holds a span gets a child span, unless
 // WithTracing(false) is given.
-// Driver packages such as db/postgres and db/bigquery call Open.
-func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
+func open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opts ...Option) (*gorm.DB, error) {
 	o := options{slowQueryThreshold: defaultSlowQueryThreshold, tracing: true}
 	for _, opt := range opts {
 		if opt != nil {
@@ -101,9 +102,9 @@ func Open(dialector gorm.Dialector, defaultSlowQueryThreshold time.Duration, opt
 	return gdb, nil
 }
 
-// SlowQueryThreshold returns the slow-query threshold of gdb's logger, and
+// slowQueryThreshold returns the slow-query threshold of gdb's logger, and
 // false when gdb does not use fastecho's gorm logger.
-func SlowQueryThreshold(gdb *gorm.DB) (time.Duration, bool) {
+func slowQueryThreshold(gdb *gorm.DB) (time.Duration, bool) {
 	if gdb == nil || gdb.Config == nil {
 		return 0, false
 	}

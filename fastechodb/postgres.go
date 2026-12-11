@@ -12,9 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package postgres opens a gorm database on Postgres, configured through the
-// DB_* environment variables.
-package postgres
+package fastechodb
 
 import (
 	"context"
@@ -30,13 +28,12 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"github.com/ingka-group/fastecho/db"
 	"github.com/ingka-group/fastecho/env"
 	"github.com/ingka-group/fastecho/internal/startuplog"
 )
 
-// DefaultSlowQueryThreshold is the slow-query threshold when no db.WithLogSlowQueries is given.
-const DefaultSlowQueryThreshold = 200 * time.Millisecond
+// DefaultPostgresSlowQueryThreshold is the slow-query threshold for Postgres when no WithLogSlowQueries is given.
+const DefaultPostgresSlowQueryThreshold = 200 * time.Millisecond
 
 const (
 	dbName            = "DB_NAME"
@@ -84,10 +81,10 @@ var (
 	}
 )
 
-// DSN builds the Postgres DSN from the DB_* environment variables and appends
-// any non-empty extra libpq/pgx parameters (for example
-// "default_query_exec_mode=cache_describe"). Pass the result to Open.
-func DSN(extra ...string) (string, error) {
+// PostgresDSN builds the Postgres DSN from the DB_* environment variables and
+// appends any non-empty extra libpq/pgx parameters (for example
+// "default_query_exec_mode=cache_describe"). Pass the result to OpenPostgres.
+func PostgresDSN(extra ...string) (string, error) {
 	dbConf, err := loadDSNConfig()
 	if err != nil {
 		return "", err
@@ -102,12 +99,12 @@ func DSN(extra ...string) (string, error) {
 	return strings.Join(parts, " "), nil
 }
 
-// Open opens a gorm database on Postgres using dsn, configures the connection
-// pool from the DB_* pool environment variables, and runs any goose migrations
-// found under db/migrations before returning.
-func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
+// OpenPostgres opens a gorm database on Postgres using dsn, configures the
+// connection pool from the DB_* pool environment variables, and runs any goose
+// migrations found under db/migrations before returning.
+func OpenPostgres(dsn string, opts ...Option) (*gorm.DB, error) {
 	if dsn == "" {
-		return nil, errors.New("postgres: dsn is empty")
+		return nil, errors.New("fastechodb: postgres dsn is empty")
 	}
 
 	pool, err := loadPoolConfig()
@@ -115,7 +112,7 @@ func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	gdb, err := db.Open(postgres.Open(dsn), DefaultSlowQueryThreshold, opts...)
+	gdb, err := open(postgres.Open(dsn), DefaultPostgresSlowQueryThreshold, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +129,7 @@ func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
 	fields := []zap.Field{
 		zap.String("log_level_env", env.GetLogLevel()),
 	}
-	if t, ok := db.SlowQueryThreshold(gdb); ok {
+	if t, ok := slowQueryThreshold(gdb); ok {
 		fields = append(fields, zap.String("slow_query_threshold", t.String()))
 	} else {
 		fields = append(fields, zap.String("gorm_logger", "custom"))
@@ -146,15 +143,15 @@ func Open(dsn string, opts ...db.Option) (*gorm.DB, error) {
 	return gdb, nil
 }
 
-// New opens a gorm database on Postgres, configured through the DB_*
+// NewPostgres opens a gorm database on Postgres, configured through the DB_*
 // environment variables. It also runs any goose migrations found under
 // db/migrations before returning.
-func New(opts ...db.Option) (*gorm.DB, error) {
-	dsn, err := DSN()
+func NewPostgres(opts ...Option) (*gorm.DB, error) {
+	dsn, err := PostgresDSN()
 	if err != nil {
 		return nil, err
 	}
-	return Open(dsn, opts...)
+	return OpenPostgres(dsn, opts...)
 }
 
 func loadDSNConfig() (*dbConfig, error) {
