@@ -55,13 +55,5 @@ func newConfig(level string) zap.Config {
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
 
-	// Error-level stack traces only capture the logging call site after unwinding.
-	config.DisableStacktrace = true
-
-	// Avoid dropping repeated lines at debug level.
-	if level == env.DebugLogLevel {
-		config.Sampling = nil
-	}
-
 	return config
 }
