@@ -158,9 +158,8 @@ type dbConfig struct {
 	QueryExecMode   string
 }
 
-// gormLogLevel maps LOG_LEVEL to gorm's level. gorm's levels say which SQL it
-// logs: Info logs every query, Warn slow queries and warnings, Error only
-// failed queries. The string is the gorm level name for the startup banner.
+// gormLogLevel maps LOG_LEVEL to gorm's level, shifted up because gorm's Info
+// logs every SQL query.
 func gormLogLevel(level string) (logger.LogLevel, string) {
 	switch level {
 	case env.DebugLogLevel:

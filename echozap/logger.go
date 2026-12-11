@@ -35,17 +35,13 @@ func ZapLevel(level string) zapcore.Level {
 	}
 }
 
-// New provides a JSON structured logger that writes to stdout.
-// The level is read from LOG_LEVEL, defaulting to info when unset or unknown.
-// Stack traces are disabled on Error logs (every line keeps caller) and enabled
-// from DPanic upward; pass zap options (e.g. zap.AddStacktrace) to override.
+// New returns a JSON logger writing to stdout, configured from LOG_LEVEL
+// (defaulting to info). Pass zap options to override defaults.
 func New(opts ...zap.Option) (*zap.Logger, error) {
 	buildOpts := append([]zap.Option{zap.AddStacktrace(zapcore.DPanicLevel)}, opts...)
 	return newConfig(env.GetLogLevel()).Build(buildOpts...)
 }
 
-// newConfig builds the same JSON config for every level, starting from zap's
-// production config so all environments log alike.
 func newConfig(level string) zap.Config {
 	config := zap.NewProductionConfig()
 	config.Level = zap.NewAtomicLevelAt(ZapLevel(level))
@@ -59,12 +55,10 @@ func newConfig(level string) zap.Config {
 	// Make sure info level messages are written to stdout in all envs
 	config.OutputPaths = []string{"stdout"}
 
-	// Omit stack traces on Error logs: caller already identifies the log site,
-	// and Go errors have already unwound by the time they are logged. New adds
-	// stack traces back from DPanic upward.
+	// Error-level stack traces only capture the logging call site after unwinding.
 	config.DisableStacktrace = true
 
-	// Keep every line while debugging; sampling drops repeated messages.
+	// Avoid dropping repeated lines at debug level.
 	if level == env.DebugLogLevel {
 		config.Sampling = nil
 	}

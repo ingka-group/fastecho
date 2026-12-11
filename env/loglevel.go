@@ -32,9 +32,7 @@ const (
 
 var logLevels = []string{DebugLogLevel, InfoLogLevel, WarnLogLevel, ErrorLogLevel}
 
-// NewLogLevelVar returns the canonical LOG_LEVEL variable: defaults to info
-// and rejects invalid values during SetEnv. Fresh *Var per call so Maps don't
-// alias it.
+// NewLogLevelVar returns a fresh *Var for LOG_LEVEL so Maps do not alias it.
 func NewLogLevelVar() *Var {
 	return &Var{
 		DefaultValue: InfoLogLevel,
@@ -42,8 +40,7 @@ func NewLogLevelVar() *Var {
 	}
 }
 
-// GetLogLevel reads LOG_LEVEL and returns one of debug, info, warn or error.
-// It falls back to info when unset or unknown, warning on unknown values.
+// GetLogLevel returns LOG_LEVEL, falling back to info (with a warning) if invalid.
 func GetLogLevel() string {
 	level := os.Getenv(LogLevel)
 	if slices.Contains(logLevels, level) {
