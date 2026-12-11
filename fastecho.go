@@ -57,8 +57,7 @@ const (
 	defaultWorkerCrashLoopThreshold   = 10
 )
 
-// StatusClientClosedRequest is the nginx convention for a request whose client
-// disconnected before the server responded. No HTTP standard defines it.
+// StatusClientClosedRequest is the non-standard nginx 499 status (absent from net/http).
 const StatusClientClosedRequest = 499
 
 var (
@@ -220,8 +219,8 @@ func (s *server) setup(cfg *Config) (err error) {
 	return nil
 }
 
-// setupErrorHandler returns 499 instead of 500 when the client has gone away.
-// It checks the request context, as handlers often drop the cause from err.
+// Check the request context rather than err: handlers often flatten err, and
+// server-side cancellations must stay 500.
 func (s *server) setupErrorHandler() {
 	s.Echo.HTTPErrorHandler = func(err error, c echo.Context) {
 		if errors.Is(c.Request().Context().Err(), context.Canceled) {
@@ -378,6 +377,12 @@ func (s *server) middlewares(cfg *Config) {
 			TracerProvider: s.Providers.TracerProvider,
 			MeterProvider:  s.Providers.MeterProvider,
 			Skipper:        skip,
+			// Commit errors before status resolution so 499 (and custom error handlers) work when Logs.Skip is true.
+			OnNextError: func(c echo.Context, err error) {
+				if !c.Response().Committed {
+					c.Error(err)
+				}
+			},
 		}))
 	}
 

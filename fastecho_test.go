@@ -417,8 +417,6 @@ func TestRecover_PanicReturns500(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 }
 
-// A client that disconnects is not a server failure, but a cancel or timeout
-// on the server side still is.
 func TestErrorHandler_ClientClosedRequest(t *testing.T) {
 	t.Setenv("OTEL_SERVICE_NAME", "fastecho-test")
 	t.Setenv("OTEL_TRACES_EXPORTER", "none")
@@ -481,7 +479,6 @@ func TestErrorHandler_ClientClosedRequest(t *testing.T) {
 	}
 }
 
-// The access log keeps the handler's error, so the cause stays visible.
 func TestErrorHandler_ClientClosedRequestKeepsCauseInAccessLog(t *testing.T) {
 	core, logs := observer.New(zapcore.DebugLevel)
 	s := newTestServer()
@@ -501,6 +498,41 @@ func TestErrorHandler_ClientClosedRequestKeepsCauseInAccessLog(t *testing.T) {
 	assert.Equal(t, zapcore.WarnLevel, access[0].Level)
 	assert.EqualValues(t, StatusClientClosedRequest, access[0].ContextMap()["status"])
 	assert.Equal(t, "failed to discover schema: context canceled", access[0].ContextMap()["error"])
+}
+
+func TestErrorHandler_ClientClosedRequestRecordedOnSpanWhenLogsSkipped(t *testing.T) {
+	rec := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
+	t.Cleanup(func() { _ = tp.Shutdown(gocontext.Background()) })
+
+	s := &server{
+		Echo:      echo.New(),
+		Logger:    zap.NewNop(),
+		Providers: &telemetry.Providers{TracerProvider: tp, MeterProvider: sdkmetric.NewMeterProvider()},
+	}
+	s.setupErrorHandler()
+	s.middlewares(&Config{Opts: Opts{Logs: LogsOpts{Skip: true}}})
+	s.Echo.GET("/slow", func(c echo.Context) error {
+		return fmt.Errorf("failed to discover schema: %w", c.Request().Context().Err())
+	})
+
+	ctx, cancel := gocontext.WithCancel(gocontext.Background())
+	cancel()
+	r := httptest.NewRecorder()
+	s.Echo.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/slow", nil).WithContext(ctx))
+
+	require.Equal(t, StatusClientClosedRequest, r.Code)
+
+	spans := rec.Ended()
+	require.Len(t, spans, 1)
+	assert.Equal(t, codes.Unset, spans[0].Status().Code)
+
+	attrs := map[string]any{}
+	for _, kv := range spans[0].Attributes() {
+		attrs[string(kv.Key)] = kv.Value.AsInterface()
+	}
+	assert.Equal(t, int64(StatusClientClosedRequest), attrs["http.response.status_code"])
+	assert.NotContains(t, attrs, "error.type")
 }
 
 // A panicking handler is fastecho's worst failure mode; it must stay fully
