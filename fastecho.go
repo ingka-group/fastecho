@@ -57,6 +57,9 @@ const (
 	defaultWorkerCrashLoopThreshold   = 10
 )
 
+// StatusClientClosedRequest is the non-standard nginx 499 status (absent from net/http).
+const StatusClientClosedRequest = 499
+
 var (
 	// Environment variables for fastecho to operate.
 	envs = env.Map{
@@ -188,6 +191,7 @@ func newServer(cfg *Config) (*server, error) {
 func (s *server) setup(cfg *Config) (err error) {
 	s.Echo = echo.New()
 	s.Echo.HideBanner = true
+	s.setupErrorHandler()
 
 	if err = s.loadEnv(cfg); err != nil {
 		return err
@@ -213,6 +217,20 @@ func (s *server) setup(cfg *Config) (err error) {
 
 	s.Workers = cfg.Workers
 	return nil
+}
+
+// Check the request context rather than err: handlers often flatten err, and
+// server-side cancellations must stay 500.
+func (s *server) setupErrorHandler() {
+	s.Echo.HTTPErrorHandler = func(err error, c echo.Context) {
+		if errors.Is(c.Request().Context().Err(), context.Canceled) {
+			if !c.Response().Committed {
+				_ = c.NoContent(StatusClientClosedRequest)
+			}
+			return
+		}
+		s.Echo.DefaultHTTPErrorHandler(err, c)
+	}
 }
 
 // loadEnv merges the framework envs with any caller-supplied extras, resolves
@@ -359,6 +377,12 @@ func (s *server) middlewares(cfg *Config) {
 			TracerProvider: s.Providers.TracerProvider,
 			MeterProvider:  s.Providers.MeterProvider,
 			Skipper:        skip,
+			// Commit errors before status resolution so 499 (and custom error handlers) work when Logs.Skip is true.
+			OnNextError: func(c echo.Context, err error) {
+				if !c.Response().Committed {
+					c.Error(err)
+				}
+			},
 		}))
 	}
 
